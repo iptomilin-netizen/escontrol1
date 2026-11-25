@@ -1,23 +1,123 @@
-import React, { useState } from 'react';
-import { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates } from './types';
+import React, { useState, useEffect } from 'react';
+import { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User } from './types';
 import { v4 as uuidv4 } from 'uuid';
 import * as store from './store';
-import { 
-  Building2, FileText, Gauge, Bell, Plus, Edit2, Trash2, 
+import {
+  Building2, FileText, Gauge, Bell, Plus, Edit2, Trash2,
   CheckCircle, XCircle, Home, TrendingUp, AlertTriangle,
-  Calendar, Phone, Mail, ChevronRight, Save, X, Droplets, Zap, Flame
+  Calendar, Phone, Mail, ChevronRight, Save, X, Droplets, Zap, Flame,
+  LogOut, User as UserIcon, Users, Shield, Eye, EyeOff, Lock
 } from 'lucide-react';
-import { format, differenceInDays, isAfter, isBefore, addDays } from 'date-fns';
+import { format, differenceInDays, isAfter } from 'date-fns';
 import { ru } from 'date-fns/locale';
 
-// ============ SIDEBAR ============
-function Sidebar({ activeTab, setActiveTab }: { activeTab: string; setActiveTab: (tab: string) => void }) {
+// ============ LOGIN PAGE ============
+function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const users = store.getUsers();
+    const user = users.find(u => u.login === login && u.password === password);
+    if (user) {
+      store.setCurrentUser(user);
+      onLogin(user);
+    } else {
+      setError('Неверный логин или пароль');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-800 via-blue-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-blue-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-800">Управление недвижимостью</h1>
+          <p className="text-slate-500 mt-1">Войдите в систему</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Логин</label>
+            <div className="relative">
+              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <input
+                type="text"
+                value={login}
+                onChange={e => { setLogin(e.target.value); setError(''); }}
+                className="w-full border border-slate-300 rounded-lg pl-10 pr-3 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                placeholder="Введите логин"
+                autoFocus
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Пароль</label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={e => { setPassword(e.target.value); setError(''); }}
+                className="w-full border border-slate-300 rounded-lg pl-10 pr-10 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                placeholder="Введите пароль"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 text-red-600 text-sm px-3 py-2 rounded-lg flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition"
+          >
+            Войти
+          </button>
+        </form>
+
+        <div className="mt-6 p-4 bg-slate-50 rounded-lg">
+          <p className="text-xs text-slate-500 font-medium mb-2">Демо-доступ:</p>
+          <div className="space-y-1 text-xs text-slate-600">
+            <p><span className="font-medium">Админ:</span> admin / admin</p>
+            <p><span className="font-medium">Арендатор:</span> создаётся при подписании договора</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ ADMIN SIDEBAR ============
+function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  currentUser: User;
+  onLogout: () => void;
+}) {
   const menuItems = [
     { id: 'dashboard', label: 'Обзор', icon: Home },
     { id: 'properties', label: 'Объекты', icon: Building2 },
     { id: 'contracts', label: 'Договоры', icon: FileText },
     { id: 'meters', label: 'Счётчики', icon: Gauge },
     { id: 'reminders', label: 'Напоминания', icon: Bell },
+    { id: 'users', label: 'Пользователи', icon: Users },
     { id: 'settings', label: 'Тарифы', icon: TrendingUp },
   ];
 
@@ -25,7 +125,10 @@ function Sidebar({ activeTab, setActiveTab }: { activeTab: string; setActiveTab:
     <aside className="w-64 bg-slate-800 text-white min-h-screen p-4 flex flex-col">
       <div className="flex items-center gap-2 mb-8 px-2">
         <Building2 className="w-8 h-8 text-blue-400" />
-        <h1 className="text-xl font-bold">Управление</h1>
+        <div>
+          <h1 className="text-lg font-bold">Управление</h1>
+          <p className="text-xs text-slate-400">Панель администратора</p>
+        </div>
       </div>
       <nav className="flex-1">
         {menuItems.map(item => (
@@ -33,8 +136,8 @@ function Sidebar({ activeTab, setActiveTab }: { activeTab: string; setActiveTab:
             key={item.id}
             onClick={() => setActiveTab(item.id)}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition-colors ${
-              activeTab === item.id 
-                ? 'bg-blue-600 text-white' 
+              activeTab === item.id
+                ? 'bg-blue-600 text-white'
                 : 'text-slate-300 hover:bg-slate-700'
             }`}
           >
@@ -43,14 +146,91 @@ function Sidebar({ activeTab, setActiveTab }: { activeTab: string; setActiveTab:
           </button>
         ))}
       </nav>
-      <div className="text-xs text-slate-500 px-2 mt-4">
-        v1.0 • Управление недвижимостью
+      <div className="border-t border-slate-700 pt-4 mt-4">
+        <div className="flex items-center gap-2 px-2 mb-3">
+          <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
+            <Shield className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{currentUser.name}</p>
+            <p className="text-xs text-slate-400">Администратор</p>
+          </div>
+        </div>
+        <button
+          onClick={onLogout}
+          className="w-full flex items-center gap-2 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Выйти</span>
+        </button>
       </div>
     </aside>
   );
 }
 
-// ============ DASHBOARD ============
+// ============ TENANT SIDEBAR ============
+function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  currentUser: User;
+  onLogout: () => void;
+}) {
+  const menuItems = [
+    { id: 'tenant-dashboard', label: 'Мой кабинет', icon: Home },
+    { id: 'tenant-contract', label: 'Мой договор', icon: FileText },
+    { id: 'tenant-meters', label: 'Показания', icon: Gauge },
+    { id: 'tenant-bills', label: 'Начисления', icon: TrendingUp },
+    { id: 'tenant-reminders', label: 'Напоминания', icon: Bell },
+  ];
+
+  return (
+    <aside className="w-64 bg-emerald-800 text-white min-h-screen p-4 flex flex-col">
+      <div className="flex items-center gap-2 mb-8 px-2">
+        <Home className="w-8 h-8 text-emerald-300" />
+        <div>
+          <h1 className="text-lg font-bold">Мой дом</h1>
+          <p className="text-xs text-emerald-300">Личный кабинет</p>
+        </div>
+      </div>
+      <nav className="flex-1">
+        {menuItems.map(item => (
+          <button
+            key={item.id}
+            onClick={() => setActiveTab(item.id)}
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition-colors ${
+              activeTab === item.id
+                ? 'bg-emerald-600 text-white'
+                : 'text-emerald-100 hover:bg-emerald-700'
+            }`}
+          >
+            <item.icon className="w-5 h-5" />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="border-t border-emerald-700 pt-4 mt-4">
+        <div className="flex items-center gap-2 px-2 mb-3">
+          <div className="w-8 h-8 bg-emerald-600 rounded-full flex items-center justify-center">
+            <UserIcon className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{currentUser.name}</p>
+            <p className="text-xs text-emerald-300">Арендатор</p>
+          </div>
+        </div>
+        <button
+          onClick={onLogout}
+          className="w-full flex items-center gap-2 px-3 py-2 text-emerald-300 hover:text-white hover:bg-emerald-700 rounded-lg transition"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Выйти</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ============ DASHBOARD (Admin) ============
 function Dashboard({ properties, contracts, reminders, meterReadings }: {
   properties: Property[];
   contracts: Contract[];
@@ -58,13 +238,12 @@ function Dashboard({ properties, contracts, reminders, meterReadings }: {
   meterReadings: MeterReading[];
 }) {
   const activeContracts = contracts.filter(c => c.status === 'active');
-  const upcomingReminders = reminders.filter(r => !r.isCompleted).sort((a, b) => 
+  const upcomingReminders = reminders.filter(r => !r.isCompleted).sort((a, b) =>
     new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
   ).slice(0, 5);
-  
+
   const totalRent = activeContracts.reduce((sum, c) => sum + c.rentAmount, 0);
-  const totalUtilities = meterReadings.reduce((sum, r) => sum + r.totalAmount, 0);
-  
+
   const expiringContracts = contracts.filter(c => {
     if (c.status !== 'active') return false;
     const daysLeft = differenceInDays(new Date(c.endDate), new Date());
@@ -74,8 +253,7 @@ function Dashboard({ properties, contracts, reminders, meterReadings }: {
   return (
     <div>
       <h2 className="text-2xl font-bold mb-6">Обзор</h2>
-      
-      {/* Stats Cards */}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard icon={Building2} label="Объектов" value={properties.length} color="blue" />
         <StatCard icon={FileText} label="Активных договоров" value={activeContracts.length} color="green" />
@@ -84,7 +262,6 @@ function Dashboard({ properties, contracts, reminders, meterReadings }: {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Upcoming Reminders */}
         <div className="bg-white rounded-xl shadow p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <Bell className="w-5 h-5 text-orange-500" />
@@ -106,20 +283,12 @@ function Dashboard({ properties, contracts, reminders, meterReadings }: {
                       {format(new Date(reminder.dueDate), 'd MMMM yyyy', { locale: ru })}
                     </p>
                   </div>
-                  <span className={`text-xs px-2 py-1 rounded-full ${
-                    reminder.type === 'payment' ? 'bg-green-100 text-green-700' :
-                    reminder.type === 'meter_reading' ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'
-                  }`}>
-                    {reminder.type === 'payment' ? 'Оплата' : 
-                     reminder.type === 'meter_reading' ? 'Показания' : 'Договор'}
-                  </span>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Expiring Contracts */}
         <div className="bg-white rounded-xl shadow p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <Calendar className="w-5 h-5 text-orange-500" />
@@ -158,7 +327,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
     purple: 'bg-purple-50 text-purple-600',
     orange: 'bg-orange-50 text-orange-600',
   };
-  
+
   return (
     <div className="bg-white rounded-xl shadow p-5">
       <div className="flex items-center gap-3">
@@ -174,7 +343,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
   );
 }
 
-// ============ PROPERTIES ============
+// ============ PROPERTIES (Admin) ============
 function PropertiesTab({ properties, setProperties, tenants, contracts }: {
   properties: Property[];
   setProperties: (p: Property[]) => void;
@@ -189,20 +358,14 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
 
   const handleSubmit = () => {
     if (!form.name || !form.address) return;
-    
     if (editingProperty) {
       const updated = properties.map(p => p.id === editingProperty.id ? { ...p, ...form } as Property : p);
       setProperties(updated);
     } else {
       const newProperty: Property = {
-        id: uuidv4(),
-        name: form.name!,
-        address: form.address!,
-        type: form.type as Property['type'],
-        area: form.area || 0,
-        rooms: form.rooms || 1,
-        notes: form.notes || '',
-        createdAt: new Date().toISOString(),
+        id: uuidv4(), name: form.name!, address: form.address!,
+        type: form.type as Property['type'], area: form.area || 0,
+        rooms: form.rooms || 1, notes: form.notes || '', createdAt: new Date().toISOString(),
       };
       setProperties([...properties, newProperty]);
     }
@@ -227,66 +390,38 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
     }
   };
 
-  const getPropertyContract = (propertyId: string) => {
-    return contracts.find(c => c.propertyId === propertyId && c.status === 'active');
-  };
-
-  const getPropertyTenant = (tenantId: string) => {
-    return tenants.find(t => t.id === tenantId);
-  };
-
   const typeLabels: Record<string, string> = {
-    apartment: 'Квартира',
-    house: 'Дом',
-    commercial: 'Коммерция',
-    room: 'Комната',
+    apartment: 'Квартира', house: 'Дом', commercial: 'Коммерция', room: 'Комната',
   };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold">Объекты недвижимости</h2>
-        <button
-          onClick={() => { resetForm(); setShowForm(true); }}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-        >
+        <button onClick={() => { resetForm(); setShowForm(true); }}
+          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
           <Plus className="w-4 h-4" /> Добавить объект
         </button>
       </div>
 
       {showForm && (
         <div className="bg-white rounded-xl shadow p-6 mb-6">
-          <h3 className="text-lg font-semibold mb-4">
-            {editingProperty ? 'Редактировать объект' : 'Новый объект'}
-          </h3>
+          <h3 className="text-lg font-semibold mb-4">{editingProperty ? 'Редактировать' : 'Новый объект'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Название *</label>
-              <input
-                type="text"
-                value={form.name || ''}
-                onChange={e => setForm({ ...form, name: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Например: Квартира на Ленина 45"
-              />
+              <input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Например: Квартира на Ленина 45" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Адрес *</label>
-              <input
-                type="text"
-                value={form.address || ''}
-                onChange={e => setForm({ ...form, address: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Город, улица, дом, квартира"
-              />
+              <input type="text" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Город, улица, дом" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Тип</label>
-              <select
-                value={form.type || 'apartment'}
-                onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="apartment">Квартира</option>
                 <option value="house">Дом</option>
                 <option value="commercial">Коммерция</option>
@@ -295,31 +430,18 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Площадь (м²)</label>
-              <input
-                type="number"
-                value={form.area || ''}
-                onChange={e => setForm({ ...form, area: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Комнат</label>
-              <input
-                type="number"
-                value={form.rooms || ''}
-                onChange={e => setForm({ ...form, rooms: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Заметки</label>
-              <input
-                type="text"
-                value={form.notes || ''}
-                onChange={e => setForm({ ...form, notes: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Дополнительная информация"
-              />
+              <input type="text" value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
@@ -335,9 +457,8 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {properties.map(property => {
-          const contract = getPropertyContract(property.id);
-          const tenant = contract ? getPropertyTenant(contract.tenantId) : null;
-          
+          const contract = contracts.find(c => c.propertyId === property.id && c.status === 'active');
+          const tenant = contract ? tenants.find(t => t.id === contract.tenantId) : null;
           return (
             <div key={property.id} className="bg-white rounded-xl shadow p-5 hover:shadow-md transition">
               <div className="flex items-start justify-between mb-3">
@@ -345,28 +466,16 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
                   <h3 className="font-semibold text-lg">{property.name}</h3>
                   <p className="text-sm text-slate-500">{property.address}</p>
                 </div>
-                <span className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-full">
-                  {typeLabels[property.type]}
-                </span>
+                <span className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-full">{typeLabels[property.type]}</span>
               </div>
               <div className="text-sm text-slate-600 space-y-1 mb-3">
                 <p>Площадь: {property.area} м² • Комнат: {property.rooms}</p>
-                {tenant && (
-                  <p className="flex items-center gap-1">
-                    <Phone className="w-3 h-3" /> {tenant.name} • {contract?.rentAmount.toLocaleString()} ₽/мес
-                  </p>
-                )}
-                {!contract && (
-                  <p className="text-orange-500 text-xs">Свободно</p>
-                )}
+                {tenant && <p className="flex items-center gap-1"><Phone className="w-3 h-3" /> {tenant.name} • {contract?.rentAmount.toLocaleString()} ₽/мес</p>}
+                {!contract && <p className="text-orange-500 text-xs">Свободно</p>}
               </div>
               <div className="flex gap-2">
-                <button onClick={() => handleEdit(property)} className="p-2 text-slate-400 hover:text-blue-600 transition">
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button onClick={() => handleDelete(property.id)} className="p-2 text-slate-400 hover:text-red-600 transition">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <button onClick={() => handleEdit(property)} className="p-2 text-slate-400 hover:text-blue-600 transition"><Edit2 className="w-4 h-4" /></button>
+                <button onClick={() => handleDelete(property.id)} className="p-2 text-slate-400 hover:text-red-600 transition"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
           );
@@ -377,22 +486,21 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
         <div className="text-center py-12 text-slate-500">
           <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
           <p>Нет добавленных объектов</p>
-          <p className="text-sm">Нажмите "Добавить объект" чтобы начать</p>
         </div>
       )}
     </div>
   );
 }
 
-// ============ CONTRACTS ============
-function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, reminders, setReminders }: {
+// ============ CONTRACTS (Admin) ============
+function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, users, setUsers }: {
   properties: Property[];
   tenants: Tenant[];
   contracts: Contract[];
   setContracts: (c: Contract[]) => void;
   setTenants: (t: Tenant[]) => void;
-  reminders: Reminder[];
-  setReminders: (r: Reminder[]) => void;
+  users: User[];
+  setUsers: (u: User[]) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
@@ -402,43 +510,53 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   const [newTenantName, setNewTenantName] = useState('');
   const [newTenantPhone, setNewTenantPhone] = useState('');
   const [newTenantEmail, setNewTenantEmail] = useState('');
+  const [newTenantLogin, setNewTenantLogin] = useState('');
+  const [newTenantPassword, setNewTenantPassword] = useState('');
 
   const handleSubmit = () => {
     if (!form.propertyId || !form.startDate || !form.endDate || !form.rentAmount) return;
-    
+
     let tenantId = form.tenantId;
-    
-    // Create new tenant if needed
+
     if (!tenantId && newTenantName) {
       const newTenant: Tenant = {
-        id: uuidv4(),
-        name: newTenantName,
-        phone: newTenantPhone,
-        email: newTenantEmail,
+        id: uuidv4(), name: newTenantName, phone: newTenantPhone, email: newTenantEmail,
       };
+
+      // Создаём пользователя-арендатора
+      let userId: string | undefined;
+      if (newTenantLogin && newTenantPassword) {
+        userId = uuidv4();
+        const newUser: User = {
+          id: userId,
+          login: newTenantLogin,
+          password: newTenantPassword,
+          role: 'tenant',
+          tenantId: newTenant.id,
+          name: newTenantName,
+          createdAt: new Date().toISOString(),
+        };
+        setUsers([...users, newUser]);
+      }
+
+      newTenant.userId = userId;
       setTenants([...tenants, newTenant]);
       tenantId = newTenant.id;
     }
-    
+
     if (!tenantId) return;
 
     if (editingContract) {
-      const updated = contracts.map(c => 
+      const updated = contracts.map(c =>
         c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c
       );
       setContracts(updated);
     } else {
       const newContract: Contract = {
-        id: uuidv4(),
-        propertyId: form.propertyId!,
-        tenantId,
-        startDate: form.startDate!,
-        endDate: form.endDate!,
-        rentAmount: form.rentAmount!,
-        deposit: form.deposit || 0,
-        status: 'active',
-        notes: form.notes || '',
-        createdAt: new Date().toISOString(),
+        id: uuidv4(), propertyId: form.propertyId!, tenantId,
+        startDate: form.startDate!, endDate: form.endDate!,
+        rentAmount: form.rentAmount!, deposit: form.deposit || 0,
+        status: 'active', notes: form.notes || '', createdAt: new Date().toISOString(),
       };
       setContracts([...contracts, newContract]);
     }
@@ -449,9 +567,8 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
     setForm({ propertyId: '', tenantId: '', startDate: '', endDate: '', rentAmount: 0, deposit: 0, notes: '' });
     setShowForm(false);
     setEditingContract(null);
-    setNewTenantName('');
-    setNewTenantPhone('');
-    setNewTenantEmail('');
+    setNewTenantName(''); setNewTenantPhone(''); setNewTenantEmail('');
+    setNewTenantLogin(''); setNewTenantPassword('');
   };
 
   const handleEdit = (contract: Contract) => {
@@ -462,24 +579,17 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
 
   const handleTerminate = (id: string) => {
     if (confirm('Расторгнуть договор?')) {
-      const updated = contracts.map(c => c.id === id ? { ...c, status: 'terminated' as const } : c);
-      setContracts(updated);
+      setContracts(contracts.map(c => c.id === id ? { ...c, status: 'terminated' as const } : c));
     }
   };
 
   const handleRenew = (contract: Contract) => {
     const newEndDate = new Date(contract.endDate);
     newEndDate.setFullYear(newEndDate.getFullYear() + 1);
-    
     const renewed: Contract = {
-      ...contract,
-      id: uuidv4(),
-      startDate: contract.endDate,
-      endDate: newEndDate.toISOString().split('T')[0],
-      status: 'active',
-      createdAt: new Date().toISOString(),
+      ...contract, id: uuidv4(), startDate: contract.endDate,
+      endDate: newEndDate.toISOString().split('T')[0], status: 'active', createdAt: new Date().toISOString(),
     };
-    
     const updated = contracts.map(c => c.id === contract.id ? { ...c, status: 'expired' as const } : c);
     setContracts([...updated, renewed]);
   };
@@ -488,140 +598,95 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   const getTenant = (id: string) => tenants.find(t => t.id === id);
 
   const statusColors: Record<string, string> = {
-    active: 'bg-green-100 text-green-700',
-    expired: 'bg-slate-100 text-slate-600',
-    terminated: 'bg-red-100 text-red-700',
+    active: 'bg-green-100 text-green-700', expired: 'bg-slate-100 text-slate-600', terminated: 'bg-red-100 text-red-700',
   };
-
-  const statusLabels: Record<string, string> = {
-    active: 'Активный',
-    expired: 'Истёк',
-    terminated: 'Расторгнут',
-  };
+  const statusLabels: Record<string, string> = { active: 'Активный', expired: 'Истёк', terminated: 'Расторгнут' };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold">Договоры аренды</h2>
-        <button
-          onClick={() => { resetForm(); setShowForm(true); }}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-        >
+        <button onClick={() => { resetForm(); setShowForm(true); }}
+          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
           <Plus className="w-4 h-4" /> Новый договор
         </button>
       </div>
 
       {showForm && (
         <div className="bg-white rounded-xl shadow p-6 mb-6">
-          <h3 className="text-lg font-semibold mb-4">
-            {editingContract ? 'Редактировать договор' : 'Новый договор аренды'}
-          </h3>
+          <h3 className="text-lg font-semibold mb-4">{editingContract ? 'Редактировать договор' : 'Новый договор аренды'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Объект *</label>
-              <select
-                value={form.propertyId || ''}
-                onChange={e => setForm({ ...form, propertyId: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Выберите объект</option>
-                {properties.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} — {p.address}</option>
-                ))}
+                {properties.map(p => <option key={p.id} value={p.id}>{p.name} — {p.address}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Арендатор</label>
-              <select
-                value={form.tenantId || ''}
-                onChange={e => setForm({ ...form, tenantId: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <select value={form.tenantId || ''} onChange={e => setForm({ ...form, tenantId: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">— Выберите или создайте нового —</option>
-                {tenants.map(t => (
-                  <option key={t.id} value={t.id}>{t.name} ({t.phone})</option>
-                ))}
+                {tenants.map(t => <option key={t.id} value={t.id}>{t.name} ({t.phone})</option>)}
               </select>
             </div>
             {!form.tenantId && (
               <>
                 <div>
                   <label className="block text-sm font-medium mb-1">Имя арендатора *</label>
-                  <input
-                    type="text"
-                    value={newTenantName}
-                    onChange={e => setNewTenantName(e.target.value)}
-                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="ФИО арендатора"
-                  />
+                  <input type="text" value={newTenantName} onChange={e => setNewTenantName(e.target.value)}
+                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="ФИО" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Телефон</label>
-                  <input
-                    type="text"
-                    value={newTenantPhone}
-                    onChange={e => setNewTenantPhone(e.target.value)}
-                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="+7 (999) 123-45-67"
-                  />
+                  <input type="text" value={newTenantPhone} onChange={e => setNewTenantPhone(e.target.value)}
+                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="+7 (999) 123-45-67" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={newTenantEmail}
-                    onChange={e => setNewTenantEmail(e.target.value)}
-                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="email@example.com"
-                  />
+                  <input type="email" value={newTenantEmail} onChange={e => setNewTenantEmail(e.target.value)}
+                    className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="email@example.com" />
+                </div>
+                <div className="md:col-span-2 border-t pt-4 mt-2">
+                  <p className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
+                    <Lock className="w-4 h-4" /> Доступ в личный кабинет арендатора
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Логин</label>
+                      <input type="text" value={newTenantLogin} onChange={e => setNewTenantLogin(e.target.value)}
+                        className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Логин для входа" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Пароль</label>
+                      <input type="text" value={newTenantPassword} onChange={e => setNewTenantPassword(e.target.value)}
+                        className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Пароль для входа" />
+                    </div>
+                  </div>
                 </div>
               </>
             )}
             <div>
               <label className="block text-sm font-medium mb-1">Дата начала *</label>
-              <input
-                type="date"
-                value={form.startDate || ''}
-                onChange={e => setForm({ ...form, startDate: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="date" value={form.startDate || ''} onChange={e => setForm({ ...form, startDate: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Дата окончания *</label>
-              <input
-                type="date"
-                value={form.endDate || ''}
-                onChange={e => setForm({ ...form, endDate: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="date" value={form.endDate || ''} onChange={e => setForm({ ...form, endDate: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Арендная плата (₽/мес) *</label>
-              <input
-                type="number"
-                value={form.rentAmount || ''}
-                onChange={e => setForm({ ...form, rentAmount: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="number" value={form.rentAmount || ''} onChange={e => setForm({ ...form, rentAmount: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Залог (₽)</label>
-              <input
-                type="number"
-                value={form.deposit || ''}
-                onChange={e => setForm({ ...form, deposit: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium mb-1">Заметки</label>
-              <input
-                type="text"
-                value={form.notes || ''}
-                onChange={e => setForm({ ...form, notes: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Дополнительные условия"
-              />
+              <input type="number" value={form.deposit || ''} onChange={e => setForm({ ...form, deposit: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
@@ -640,68 +705,44 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
           const property = getProperty(contract.propertyId);
           const tenant = getTenant(contract.tenantId);
           const daysLeft = differenceInDays(new Date(contract.endDate), new Date());
-          
           return (
             <div key={contract.id} className="bg-white rounded-xl shadow p-5">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h3 className="font-semibold text-lg">
-                      {property?.name || 'Объект удалён'}
-                    </h3>
-                    <span className={`text-xs px-2 py-1 rounded-full ${statusColors[contract.status]}`}>
-                      {statusLabels[contract.status]}
-                    </span>
+                    <h3 className="font-semibold text-lg">{property?.name || 'Объект удалён'}</h3>
+                    <span className={`text-xs px-2 py-1 rounded-full ${statusColors[contract.status]}`}>{statusLabels[contract.status]}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm text-slate-600">
                     <div>
                       <p className="text-slate-400">Арендатор</p>
-                      <p className="flex items-center gap-1">
-                        {tenant?.name || 'Неизвестен'}
-                        {tenant?.phone && <span className="text-xs text-slate-400">({tenant.phone})</span>}
-                      </p>
+                      <p>{tenant?.name || 'Неизвестен'} {tenant?.phone && <span className="text-xs text-slate-400">({tenant.phone})</span>}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Период</p>
-                      <p>
-                        {format(new Date(contract.startDate), 'd MMM yyyy', { locale: ru })} — {format(new Date(contract.endDate), 'd MMM yyyy', { locale: ru })}
-                      </p>
+                      <p>{format(new Date(contract.startDate), 'd MMM yyyy', { locale: ru })} — {format(new Date(contract.endDate), 'd MMM yyyy', { locale: ru })}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Платеж</p>
                       <p className="font-semibold">{contract.rentAmount.toLocaleString()} ₽/мес</p>
-                      {contract.deposit > 0 && <p className="text-xs text-slate-400">Залог: {contract.deposit.toLocaleString()} ₽</p>}
                     </div>
                   </div>
                   {contract.status === 'active' && daysLeft <= 30 && daysLeft >= 0 && (
                     <div className="mt-2 flex items-center gap-1 text-orange-600 text-sm">
-                      <AlertTriangle className="w-4 h-4" />
-                      Истекает через {daysLeft} дн.
+                      <AlertTriangle className="w-4 h-4" /> Истекает через {daysLeft} дн.
                     </div>
                   )}
                 </div>
                 <div className="flex gap-1">
                   {contract.status === 'active' && (
                     <>
-                      <button 
-                        onClick={() => handleRenew(contract)}
-                        className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition"
-                        title="Продлить договор"
-                      >
+                      <button onClick={() => handleRenew(contract)} className="p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Продлить">
                         <ChevronRight className="w-4 h-4" />
                       </button>
-                      <button 
-                        onClick={() => handleEdit(contract)}
-                        className="p-2 text-slate-400 hover:text-blue-600 transition"
-                        title="Редактировать"
-                      >
+                      <button onClick={() => handleEdit(contract)} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать">
                         <Edit2 className="w-4 h-4" />
                       </button>
-                      <button 
-                        onClick={() => handleTerminate(contract.id)}
-                        className="p-2 text-slate-400 hover:text-red-600 transition"
-                        title="Расторгнуть"
-                      >
+                      <button onClick={() => handleTerminate(contract.id)} className="p-2 text-slate-400 hover:text-red-600" title="Расторгнуть">
                         <XCircle className="w-4 h-4" />
                       </button>
                     </>
@@ -717,14 +758,13 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         <div className="text-center py-12 text-slate-500">
           <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
           <p>Нет договоров</p>
-          <p className="text-sm">Нажмите "Новый договор" чтобы создать первый</p>
         </div>
       )}
     </div>
   );
 }
 
-// ============ METERS ============
+// ============ METERS (Admin) ============
 function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }: {
   properties: Property[];
   meterReadings: MeterReading[];
@@ -736,80 +776,44 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
     propertyId: '', type: 'water_cold', previousValue: 0, currentValue: 0, tariff: utilityRates.water_cold
   });
 
-  const meterTypeLabels: Record<string, string> = {
-    water_cold: 'Холодная вода',
-    water_hot: 'Горячая вода',
-    electricity: 'Электричество',
-    gas: 'Газ',
-  };
-
-  const meterTypeUnits: Record<string, string> = {
-    water_cold: 'м³',
-    water_hot: 'м³',
-    electricity: 'кВт·ч',
-    gas: 'м³',
-  };
-
-  const meterTypeIcons: Record<string, any> = {
-    water_cold: Droplets,
-    water_hot: Droplets,
-    electricity: Zap,
-    gas: Flame,
-  };
+  const meterTypeLabels: Record<string, string> = { water_cold: 'Холодная вода', water_hot: 'Горячая вода', electricity: 'Электричество', gas: 'Газ' };
+  const meterTypeUnits: Record<string, string> = { water_cold: 'м³', water_hot: 'м³', electricity: 'кВт·ч', gas: 'м³' };
+  const meterTypeIcons: Record<string, any> = { water_cold: Droplets, water_hot: Droplets, electricity: Zap, gas: Flame };
 
   const handleTypeChange = (type: string) => {
-    setForm({ 
-      ...form, 
-      type: type as MeterReading['type'], 
-      tariff: utilityRates[type as keyof UtilityRates] 
-    });
+    setForm({ ...form, type: type as MeterReading['type'], tariff: utilityRates[type as keyof UtilityRates] });
   };
 
   const handleSubmit = () => {
     if (!form.propertyId || !form.currentValue) return;
-    
     const consumption = (form.currentValue || 0) - (form.previousValue || 0);
-    const totalAmount = consumption * (form.tariff || 0);
-    
     const newReading: MeterReading = {
-      id: uuidv4(),
-      propertyId: form.propertyId!,
-      type: form.type as MeterReading['type'],
-      previousValue: form.previousValue || 0,
-      currentValue: form.currentValue!,
-      date: new Date().toISOString().split('T')[0],
-      tariff: form.tariff || 0,
-      totalAmount,
+      id: uuidv4(), propertyId: form.propertyId!, type: form.type as MeterReading['type'],
+      previousValue: form.previousValue || 0, currentValue: form.currentValue!,
+      date: new Date().toISOString().split('T')[0], tariff: form.tariff || 0, totalAmount: consumption * (form.tariff || 0),
     };
-    
     setMeterReadings([...meterReadings, newReading]);
     setForm({ propertyId: '', type: 'water_cold', previousValue: 0, currentValue: 0, tariff: utilityRates.water_cold });
     setShowForm(false);
   };
 
   const getLastReading = (propertyId: string, type: string) => {
-    const readings = meterReadings
-      .filter(r => r.propertyId === propertyId && r.type === type)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return readings.length > 0 ? readings[0] : null;
+    return meterReadings.filter(r => r.propertyId === propertyId && r.type === type)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0] || null;
   };
 
   const getProperty = (id: string) => properties.find(p => p.id === id);
 
-  // Group readings by property
   const readingsByProperty: Record<string, MeterReading[]> = {};
   meterReadings.forEach(r => {
     if (!readingsByProperty[r.propertyId]) readingsByProperty[r.propertyId] = [];
     readingsByProperty[r.propertyId].push(r);
   });
 
-  const totalThisMonth = meterReadings
-    .filter(r => {
-      const now = new Date();
-      const date = new Date(r.date);
-      return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-    })
-    .reduce((sum, r) => sum + r.totalAmount, 0);
+  const totalThisMonth = meterReadings.filter(r => {
+    const now = new Date(); const date = new Date(r.date);
+    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+  }).reduce((sum, r) => sum + r.totalAmount, 0);
 
   return (
     <div>
@@ -818,10 +822,7 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
           <h2 className="text-2xl font-bold">Показания счётчиков</h2>
           <p className="text-sm text-slate-500">Расход за текущий месяц: <span className="font-semibold text-blue-600">{totalThisMonth.toLocaleString()} ₽</span></p>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-        >
+        <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Передать показания
         </button>
       </div>
@@ -832,24 +833,16 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Объект *</label>
-              <select
-                value={form.propertyId || ''}
-                onChange={e => setForm({ ...form, propertyId: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
                 <option value="">Выберите объект</option>
-                {properties.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
+                {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Тип счётчика *</label>
-              <select
-                value={form.type || 'water_cold'}
-                onChange={e => handleTypeChange(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <label className="block text-sm font-medium mb-1">Тип счётчика</label>
+              <select value={form.type || 'water_cold'} onChange={e => handleTypeChange(e.target.value)}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
                 <option value="water_cold">Холодная вода</option>
                 <option value="water_hot">Горячая вода</option>
                 <option value="electricity">Электричество</option>
@@ -857,86 +850,49 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">
-                Предыдущее показание ({form.type ? meterTypeUnits[form.type] : ''})
-              </label>
-              <input
-                type="number"
-                value={form.previousValue || ''}
-                onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="0"
-              />
-              {form.propertyId && form.type && (
-                <p className="text-xs text-slate-400 mt-1">
-                  Последнее: {getLastReading(form.propertyId, form.type)?.currentValue || 'Нет данных'}
-                </p>
-              )}
+              <label className="block text-sm font-medium mb-1">Предыдущее ({form.type ? meterTypeUnits[form.type] : ''})</label>
+              <input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">
-                Текущее показание ({form.type ? meterTypeUnits[form.type] : ''}) *
-              </label>
-              <input
-                type="number"
-                value={form.currentValue || ''}
-                onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <label className="block text-sm font-medium mb-1">Текущее ({form.type ? meterTypeUnits[form.type] : ''}) *</label>
+              <input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Тариф (₽)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.tariff || ''}
-                onChange={e => setForm({ ...form, tariff: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+              <input type="number" step="0.01" value={form.tariff || ''} onChange={e => setForm({ ...form, tariff: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Расчёт</label>
               <div className="border rounded-lg px-3 py-2 bg-slate-50">
-                <p className="text-sm">
-                  Расход: <span className="font-semibold">{((form.currentValue || 0) - (form.previousValue || 0)).toFixed(2)} {form.type ? meterTypeUnits[form.type] : ''}</span>
-                </p>
-                <p className="text-sm">
-                  Сумма: <span className="font-semibold text-blue-600">
-                    {(((form.currentValue || 0) - (form.previousValue || 0)) * (form.tariff || 0)).toLocaleString()} ₽
-                  </span>
-                </p>
+                <p className="text-sm">Расход: <span className="font-semibold">{((form.currentValue || 0) - (form.previousValue || 0)).toFixed(2)} {form.type ? meterTypeUnits[form.type] : ''}</span></p>
+                <p className="text-sm">Сумма: <span className="font-semibold text-blue-600">{(((form.currentValue || 0) - (form.previousValue || 0)) * (form.tariff || 0)).toLocaleString()} ₽</span></p>
               </div>
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button onClick={handleSubmit} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-              <Save className="w-4 h-4" /> Сохранить показания
+              <Save className="w-4 h-4" /> Сохранить
             </button>
-            <button onClick={() => setShowForm(false)} className="flex items-center gap-2 bg-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300">
+            <button onClick={() => setShowForm(false)} className="flex items-center gap-2 bg-slate-200 px-4 py-2 rounded-lg hover:bg-slate-300">
               <X className="w-4 h-4" /> Отмена
             </button>
           </div>
         </div>
       )}
 
-      {/* Readings by property */}
       {Object.entries(readingsByProperty).map(([propertyId, readings]) => (
         <div key={propertyId} className="bg-white rounded-xl shadow p-5 mb-4">
-          <h3 className="font-semibold mb-3 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-slate-400" />
-            {getProperty(propertyId)?.name || 'Удалённый объект'}
-          </h3>
+          <h3 className="font-semibold mb-3">{getProperty(propertyId)?.name || 'Удалённый объект'}</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-slate-500 border-b">
-                  <th className="pb-2 pr-4">Дата</th>
-                  <th className="pb-2 pr-4">Тип</th>
-                  <th className="pb-2 pr-4">Пред.</th>
-                  <th className="pb-2 pr-4">Текущ.</th>
-                  <th className="pb-2 pr-4">Расход</th>
-                  <th className="pb-2 pr-4">Тариф</th>
-                  <th className="pb-2">Сумма</th>
+                  <th className="pb-2 pr-4">Дата</th><th className="pb-2 pr-4">Тип</th>
+                  <th className="pb-2 pr-4">Пред.</th><th className="pb-2 pr-4">Текущ.</th>
+                  <th className="pb-2 pr-4">Расход</th><th className="pb-2">Сумма</th>
                 </tr>
               </thead>
               <tbody>
@@ -945,16 +901,10 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
                   return (
                     <tr key={reading.id} className="border-b border-slate-100">
                       <td className="py-2 pr-4">{format(new Date(reading.date), 'd MMM yyyy', { locale: ru })}</td>
-                      <td className="py-2 pr-4">
-                        <span className="flex items-center gap-1">
-                          <Icon className="w-3 h-3" />
-                          {meterTypeLabels[reading.type]}
-                        </span>
-                      </td>
+                      <td className="py-2 pr-4"><span className="flex items-center gap-1"><Icon className="w-3 h-3" />{meterTypeLabels[reading.type]}</span></td>
                       <td className="py-2 pr-4">{reading.previousValue}</td>
                       <td className="py-2 pr-4">{reading.currentValue}</td>
                       <td className="py-2 pr-4">{(reading.currentValue - reading.previousValue).toFixed(2)} {meterTypeUnits[reading.type]}</td>
-                      <td className="py-2 pr-4">{reading.tariff} ₽</td>
                       <td className="py-2 font-semibold">{reading.totalAmount.toLocaleString()} ₽</td>
                     </tr>
                   );
@@ -967,16 +917,14 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
 
       {meterReadings.length === 0 && (
         <div className="text-center py-12 text-slate-500">
-          <Gauge className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>Нет показаний</p>
-          <p className="text-sm">Нажмите "Передать показания" чтобы добавить</p>
+          <Gauge className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет показаний</p>
         </div>
       )}
     </div>
   );
 }
 
-// ============ REMINDERS ============
+// ============ REMINDERS (Admin) ============
 function RemindersTab({ properties, reminders, setReminders, contracts }: {
   properties: Property[];
   reminders: Reminder[];
@@ -985,179 +933,88 @@ function RemindersTab({ properties, reminders, setReminders, contracts }: {
 }) {
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active');
-  const [form, setForm] = useState<Partial<Reminder>>({
-    type: 'meter_reading',
-    propertyId: '',
-    title: '',
-    description: '',
-    dueDate: '',
-  });
+  const [form, setForm] = useState<Partial<Reminder>>({ type: 'meter_reading', propertyId: '', title: '', description: '', dueDate: '' });
 
   const handleSubmit = () => {
     if (!form.title || !form.dueDate || !form.propertyId) return;
-    
     const newReminder: Reminder = {
-      id: uuidv4(),
-      type: form.type as Reminder['type'],
-      propertyId: form.propertyId!,
-      title: form.title!,
-      description: form.description || '',
-      dueDate: form.dueDate!,
-      isCompleted: false,
-      createdAt: new Date().toISOString(),
+      id: uuidv4(), type: form.type as Reminder['type'], propertyId: form.propertyId!,
+      title: form.title!, description: form.description || '', dueDate: form.dueDate!,
+      isCompleted: false, createdAt: new Date().toISOString(),
     };
-    
     setReminders([...reminders, newReminder]);
     setForm({ type: 'meter_reading', propertyId: '', title: '', description: '', dueDate: '' });
     setShowForm(false);
   };
 
-  const toggleComplete = (id: string) => {
-    const updated = reminders.map(r => r.id === id ? { ...r, isCompleted: !r.isCompleted } : r);
-    setReminders(updated);
-  };
-
-  const deleteReminder = (id: string) => {
-    setReminders(reminders.filter(r => r.id !== id));
-  };
+  const toggleComplete = (id: string) => setReminders(reminders.map(r => r.id === id ? { ...r, isCompleted: !r.isCompleted } : r));
+  const deleteReminder = (id: string) => setReminders(reminders.filter(r => r.id !== id));
 
   const generateAutoReminders = () => {
     const newReminders: Reminder[] = [];
     const today = new Date();
-    
-    // Contract expiry reminders
     contracts.filter(c => c.status === 'active').forEach(contract => {
       const daysLeft = differenceInDays(new Date(contract.endDate), today);
       if (daysLeft <= 30 && daysLeft >= 0) {
         const exists = reminders.some(r => r.type === 'contract_expiry' && r.propertyId === contract.propertyId && !r.isCompleted);
         if (!exists) {
-          newReminders.push({
-            id: uuidv4(),
-            type: 'contract_expiry',
-            propertyId: contract.propertyId,
-            title: `Договор истекает через ${daysLeft} дн.`,
-            description: 'Необходимо продлить договор аренды',
-            dueDate: contract.endDate,
-            isCompleted: false,
-            createdAt: new Date().toISOString(),
-          });
+          newReminders.push({ id: uuidv4(), type: 'contract_expiry', propertyId: contract.propertyId,
+            title: `Договор истекает через ${daysLeft} дн.`, description: 'Продлите договор', dueDate: contract.endDate,
+            isCompleted: false, createdAt: new Date().toISOString() });
         }
       }
     });
-
-    // Monthly meter reading reminder (25th of month)
     properties.forEach(property => {
-      const exists = reminders.some(r => 
-        r.type === 'meter_reading' && 
-        r.propertyId === property.id && 
-        !r.isCompleted &&
-        new Date(r.dueDate).getMonth() === today.getMonth()
-      );
+      const exists = reminders.some(r => r.type === 'meter_reading' && r.propertyId === property.id && !r.isCompleted && new Date(r.dueDate).getMonth() === today.getMonth());
       if (!exists) {
         const dueDate = new Date(today.getFullYear(), today.getMonth(), 25);
-        if (isAfter(today, dueDate)) {
-          dueDate.setMonth(dueDate.getMonth() + 1);
-        }
-        newReminders.push({
-          id: uuidv4(),
-          type: 'meter_reading',
-          propertyId: property.id,
-          title: `Передать показания — ${property.name}`,
-          description: 'Необходимо передать показания счётчиков до 25 числа',
-          dueDate: dueDate.toISOString().split('T')[0],
-          isCompleted: false,
-          createdAt: new Date().toISOString(),
-        });
+        if (isAfter(today, dueDate)) dueDate.setMonth(dueDate.getMonth() + 1);
+        newReminders.push({ id: uuidv4(), type: 'meter_reading', propertyId: property.id,
+          title: `Передать показания — ${property.name}`, description: 'До 25 числа', dueDate: dueDate.toISOString().split('T')[0],
+          isCompleted: false, createdAt: new Date().toISOString() });
       }
     });
-
-    // Payment reminder (1st of month)
     contracts.filter(c => c.status === 'active').forEach(contract => {
-      const exists = reminders.some(r => 
-        r.type === 'payment' && 
-        r.propertyId === contract.propertyId && 
-        !r.isCompleted &&
-        new Date(r.dueDate).getMonth() === today.getMonth()
-      );
+      const exists = reminders.some(r => r.type === 'payment' && r.propertyId === contract.propertyId && !r.isCompleted && new Date(r.dueDate).getMonth() === today.getMonth());
       if (!exists) {
         const dueDate = new Date(today.getFullYear(), today.getMonth(), 5);
-        if (isAfter(today, dueDate)) {
-          dueDate.setMonth(dueDate.getMonth() + 1);
-        }
-        newReminders.push({
-          id: uuidv4(),
-          type: 'payment',
-          propertyId: contract.propertyId,
-          title: `Оплата аренды — ${properties.find(p => p.id === contract.propertyId)?.name}`,
-          description: `Ожидается оплата ${contract.rentAmount.toLocaleString()} ₽`,
-          dueDate: dueDate.toISOString().split('T')[0],
-          isCompleted: false,
-          createdAt: new Date().toISOString(),
-        });
+        if (isAfter(today, dueDate)) dueDate.setMonth(dueDate.getMonth() + 1);
+        newReminders.push({ id: uuidv4(), type: 'payment', propertyId: contract.propertyId,
+          title: `Оплата — ${properties.find(p => p.id === contract.propertyId)?.name}`, description: `${contract.rentAmount.toLocaleString()} ₽`,
+          dueDate: dueDate.toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() });
       }
     });
-
-    if (newReminders.length > 0) {
-      setReminders([...reminders, ...newReminders]);
-    }
+    if (newReminders.length > 0) setReminders([...reminders, ...newReminders]);
   };
 
   const getProperty = (id: string) => properties.find(p => p.id === id);
+  const filteredReminders = reminders.filter(r => {
+    if (filter === 'active') return !r.isCompleted;
+    if (filter === 'completed') return r.isCompleted;
+    return true;
+  }).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
 
-  const filteredReminders = reminders
-    .filter(r => {
-      if (filter === 'active') return !r.isCompleted;
-      if (filter === 'completed') return r.isCompleted;
-      return true;
-    })
-    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
-
-  const typeLabels: Record<string, string> = {
-    meter_reading: 'Показания',
-    payment: 'Оплата',
-    contract_expiry: 'Договор',
-  };
-
-  const typeColors: Record<string, string> = {
-    meter_reading: 'bg-blue-100 text-blue-700',
-    payment: 'bg-green-100 text-green-700',
-    contract_expiry: 'bg-orange-100 text-orange-700',
-  };
+  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор' };
+  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700' };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold">Напоминания</h2>
         <div className="flex gap-2">
-          <button
-            onClick={generateAutoReminders}
-            className="flex items-center gap-2 bg-slate-100 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-200 transition"
-          >
-            <Bell className="w-4 h-4" /> Создать автоматически
+          <button onClick={generateAutoReminders} className="flex items-center gap-2 bg-slate-100 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-200">
+            <Bell className="w-4 h-4" /> Авто-создание
           </button>
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-          >
-            <Plus className="w-4 h-4" /> Новое напоминание
+          <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> Новое
           </button>
         </div>
       </div>
 
-      {/* Filter */}
       <div className="flex gap-2 mb-4">
-        {[
-          { id: 'active', label: 'Активные' },
-          { id: 'completed', label: 'Выполненные' },
-          { id: 'all', label: 'Все' },
-        ].map(f => (
-          <button
-            key={f.id}
-            onClick={() => setFilter(f.id as any)}
-            className={`px-4 py-2 rounded-lg text-sm transition ${
-              filter === f.id ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-            }`}
-          >
+        {[{ id: 'active', label: 'Активные' }, { id: 'completed', label: 'Выполненные' }, { id: 'all', label: 'Все' }].map(f => (
+          <button key={f.id} onClick={() => setFilter(f.id as any)}
+            className={`px-4 py-2 rounded-lg text-sm ${filter === f.id ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}>
             {f.label}
           </button>
         ))}
@@ -1169,11 +1026,8 @@ function RemindersTab({ properties, reminders, setReminders, contracts }: {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Тип</label>
-              <select
-                value={form.type || 'meter_reading'}
-                onChange={e => setForm({ ...form, type: e.target.value as Reminder['type'] })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
+              <select value={form.type || 'meter_reading'} onChange={e => setForm({ ...form, type: e.target.value as Reminder['type'] })}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
                 <option value="meter_reading">Передача показаний</option>
                 <option value="payment">Оплата аренды</option>
                 <option value="contract_expiry">Окончание договора</option>
@@ -1181,52 +1035,28 @@ function RemindersTab({ properties, reminders, setReminders, contracts }: {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Объект *</label>
-              <select
-                value={form.propertyId || ''}
-                onChange={e => setForm({ ...form, propertyId: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
-                <option value="">Выберите объект</option>
-                {properties.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
+              <select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
+                <option value="">Выберите</option>
+                {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Заголовок *</label>
-              <input
-                type="text"
-                value={form.title || ''}
-                onChange={e => setForm({ ...form, title: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Например: Передать показания воды"
-              />
+              <input type="text" value={form.title || ''} onChange={e => setForm({ ...form, title: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Дата *</label>
-              <input
-                type="date"
-                value={form.dueDate || ''}
-                onChange={e => setForm({ ...form, dueDate: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium mb-1">Описание</label>
-              <input
-                type="text"
-                value={form.description || ''}
-                onChange={e => setForm({ ...form, description: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Дополнительная информация"
-              />
+              <input type="date" value={form.dueDate || ''} onChange={e => setForm({ ...form, dueDate: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button onClick={handleSubmit} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
               <Save className="w-4 h-4" /> Создать
             </button>
-            <button onClick={() => setShowForm(false)} className="flex items-center gap-2 bg-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300">
+            <button onClick={() => setShowForm(false)} className="flex items-center gap-2 bg-slate-200 px-4 py-2 rounded-lg hover:bg-slate-300">
               <X className="w-4 h-4" /> Отмена
             </button>
           </div>
@@ -1237,53 +1067,26 @@ function RemindersTab({ properties, reminders, setReminders, contracts }: {
         {filteredReminders.map(reminder => {
           const daysUntil = differenceInDays(new Date(reminder.dueDate), new Date());
           const isOverdue = daysUntil < 0 && !reminder.isCompleted;
-          
           return (
-            <div key={reminder.id} className={`bg-white rounded-xl shadow p-4 flex items-center gap-4 ${
-              isOverdue ? 'border-l-4 border-red-500' : reminder.isCompleted ? 'opacity-60' : ''
-            }`}>
-              <button
-                onClick={() => toggleComplete(reminder.id)}
-                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition ${
-                  reminder.isCompleted ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300 hover:border-blue-500'
-                }`}
-              >
+            <div key={reminder.id} className={`bg-white rounded-xl shadow p-4 flex items-center gap-4 ${isOverdue ? 'border-l-4 border-red-500' : reminder.isCompleted ? 'opacity-60' : ''}`}>
+              <button onClick={() => toggleComplete(reminder.id)}
+                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${reminder.isCompleted ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300 hover:border-blue-500'}`}>
                 {reminder.isCompleted && <CheckCircle className="w-4 h-4" />}
               </button>
               <div className="flex-1">
-                <p className={`font-medium ${reminder.isCompleted ? 'line-through text-slate-400' : ''}`}>
-                  {reminder.title}
-                </p>
+                <p className={`font-medium ${reminder.isCompleted ? 'line-through text-slate-400' : ''}`}>{reminder.title}</p>
                 <div className="flex items-center gap-3 mt-1">
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[reminder.type]}`}>
-                    {typeLabels[reminder.type]}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {getProperty(reminder.propertyId)?.name}
-                  </span>
-                  {reminder.description && (
-                    <span className="text-xs text-slate-400">{reminder.description}</span>
-                  )}
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[reminder.type]}`}>{typeLabels[reminder.type]}</span>
+                  <span className="text-xs text-slate-400">{getProperty(reminder.propertyId)?.name}</span>
                 </div>
               </div>
               <div className="text-right">
-                <p className={`text-sm font-medium ${
-                  isOverdue ? 'text-red-600' : daysUntil <= 3 ? 'text-orange-600' : 'text-slate-600'
-                }`}>
+                <p className={`text-sm font-medium ${isOverdue ? 'text-red-600' : daysUntil <= 3 ? 'text-orange-600' : 'text-slate-600'}`}>
                   {format(new Date(reminder.dueDate), 'd MMM', { locale: ru })}
                 </p>
-                {!reminder.isCompleted && (
-                  <p className={`text-xs ${isOverdue ? 'text-red-500' : 'text-slate-400'}`}>
-                    {isOverdue ? `Просрочено на ${Math.abs(daysUntil)} дн.` : daysUntil === 0 ? 'Сегодня' : `через ${daysUntil} дн.`}
-                  </p>
-                )}
+                {!reminder.isCompleted && <p className={`text-xs ${isOverdue ? 'text-red-500' : 'text-slate-400'}`}>{isOverdue ? `Просрочено ${Math.abs(daysUntil)} дн.` : daysUntil === 0 ? 'Сегодня' : `через ${daysUntil} дн.`}</p>}
               </div>
-              <button
-                onClick={() => deleteReminder(reminder.id)}
-                className="p-2 text-slate-400 hover:text-red-600 transition"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <button onClick={() => deleteReminder(reminder.id)} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
             </div>
           );
         })}
@@ -1291,173 +1094,782 @@ function RemindersTab({ properties, reminders, setReminders, contracts }: {
 
       {filteredReminders.length === 0 && (
         <div className="text-center py-12 text-slate-500">
-          <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p>Нет напоминаний</p>
-          <p className="text-sm">Создайте напоминание вручную или автоматически</p>
+          <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет напоминаний</p>
         </div>
       )}
     </div>
   );
 }
 
-// ============ SETTINGS (Utility Rates) ============
+// ============ USERS MANAGEMENT (Admin) ============
+function UsersTab({ users, setUsers, tenants }: {
+  users: User[];
+  setUsers: (u: User[]) => void;
+  tenants: Tenant[];
+}) {
+  const [showForm, setShowForm] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [form, setForm] = useState<Partial<User>>({ login: '', password: '', role: 'tenant', name: '', tenantId: '' });
+
+  const handleSubmit = () => {
+    if (!form.login || !form.password || !form.name) return;
+    if (editingUser) {
+      setUsers(users.map(u => u.id === editingUser.id ? { ...u, ...form } as User : u));
+    } else {
+      const newUser: User = {
+        id: uuidv4(), login: form.login!, password: form.password!,
+        role: form.role as User['role'], name: form.name!,
+        tenantId: form.tenantId || undefined, createdAt: new Date().toISOString(),
+      };
+      setUsers([...users, newUser]);
+    }
+    resetForm();
+  };
+
+  const resetForm = () => {
+    setForm({ login: '', password: '', role: 'tenant', name: '', tenantId: '' });
+    setShowForm(false);
+    setEditingUser(null);
+  };
+
+  const handleDelete = (id: string) => {
+    if (id === 'admin-001') { alert('Нельзя удалить главного администратора'); return; }
+    if (confirm('Удалить пользователя?')) setUsers(users.filter(u => u.id !== id));
+  };
+
+  const getTenantName = (tenantId?: string) => {
+    if (!tenantId) return '—';
+    return tenants.find(t => t.id === tenantId)?.name || 'Не привязан';
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold">Пользователи системы</h2>
+        <button onClick={() => { resetForm(); setShowForm(true); }}
+          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+          <Plus className="w-4 h-4" /> Добавить пользователя
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="bg-white rounded-xl shadow p-6 mb-6">
+          <h3 className="text-lg font-semibold mb-4">{editingUser ? 'Редактировать' : 'Новый пользователь'}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Имя *</label>
+              <input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="ФИО" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Роль</label>
+              <select value={form.role || 'tenant'} onChange={e => setForm({ ...form, role: e.target.value as User['role'] })}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
+                <option value="tenant">Арендатор</option>
+                <option value="admin">Администратор</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Логин *</label>
+              <input type="text" value={form.login || ''} onChange={e => setForm({ ...form, login: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Пароль *</label>
+              <input type="text" value={form.password || ''} onChange={e => setForm({ ...form, password: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
+            </div>
+            {form.role === 'tenant' && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium mb-1">Привязать к арендатору</label>
+                <select value={form.tenantId || ''} onChange={e => setForm({ ...form, tenantId: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2 outline-none">
+                  <option value="">— Не привязан —</option>
+                  {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 mt-4">
+            <button onClick={handleSubmit} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+              <Save className="w-4 h-4" /> Сохранить
+            </button>
+            <button onClick={resetForm} className="flex items-center gap-2 bg-slate-200 px-4 py-2 rounded-lg hover:bg-slate-300">
+              <X className="w-4 h-4" /> Отмена
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl shadow overflow-hidden">
+        <table className="w-full">
+          <thead className="bg-slate-50">
+            <tr className="text-left text-sm text-slate-500">
+              <th className="px-5 py-3">Пользователь</th>
+              <th className="px-5 py-3">Логин</th>
+              <th className="px-5 py-3">Роль</th>
+              <th className="px-5 py-3">Привязка</th>
+              <th className="px-5 py-3"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map(user => (
+              <tr key={user.id} className="border-t hover:bg-slate-50">
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${user.role === 'admin' ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}`}>
+                      {user.role === 'admin' ? <Shield className="w-4 h-4" /> : <UserIcon className="w-4 h-4" />}
+                    </div>
+                    <span className="font-medium">{user.name}</span>
+                  </div>
+                </td>
+                <td className="px-5 py-3 text-sm text-slate-600">{user.login}</td>
+                <td className="px-5 py-3">
+                  <span className={`text-xs px-2 py-1 rounded-full ${user.role === 'admin' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                    {user.role === 'admin' ? 'Администратор' : 'Арендатор'}
+                  </span>
+                </td>
+                <td className="px-5 py-3 text-sm text-slate-600">{getTenantName(user.tenantId)}</td>
+                <td className="px-5 py-3">
+                  <div className="flex gap-1">
+                    <button onClick={() => { setForm(user); setEditingUser(user); setShowForm(true); }}
+                      className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button>
+                    <button onClick={() => handleDelete(user.id)}
+                      className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ============ SETTINGS ============
 function SettingsTab({ utilityRates, setUtilityRates }: {
   utilityRates: UtilityRates;
   setUtilityRates: (r: UtilityRates) => void;
 }) {
   const [rates, setRates] = useState(utilityRates);
+  const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
     setUtilityRates(rates);
-    alert('Тарифы сохранены!');
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
   };
 
   return (
     <div>
       <h2 className="text-2xl font-bold mb-6">Тарифы на коммунальные услуги</h2>
-      
       <div className="bg-white rounded-xl shadow p-6 max-w-lg">
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-              <Droplets className="w-4 h-4 text-blue-500" />
-              Холодная вода (₽/м³)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={rates.water_cold}
-              onChange={e => setRates({ ...rates, water_cold: Number(e.target.value) })}
-              className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+            <label className="block text-sm font-medium mb-1 flex items-center gap-2"><Droplets className="w-4 h-4 text-blue-500" /> Холодная вода (₽/м³)</label>
+            <input type="number" step="0.01" value={rates.water_cold} onChange={e => setRates({ ...rates, water_cold: Number(e.target.value) })}
+              className="w-full border rounded-lg px-3 py-2 outline-none" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-              <Droplets className="w-4 h-4 text-red-500" />
-              Горячая вода (₽/м³)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={rates.water_hot}
-              onChange={e => setRates({ ...rates, water_hot: Number(e.target.value) })}
-              className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+            <label className="block text-sm font-medium mb-1 flex items-center gap-2"><Droplets className="w-4 h-4 text-red-500" /> Горячая вода (₽/м³)</label>
+            <input type="number" step="0.01" value={rates.water_hot} onChange={e => setRates({ ...rates, water_hot: Number(e.target.value) })}
+              className="w-full border rounded-lg px-3 py-2 outline-none" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-              <Zap className="w-4 h-4 text-yellow-500" />
-              Электричество (₽/кВт·ч)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={rates.electricity}
-              onChange={e => setRates({ ...rates, electricity: Number(e.target.value) })}
-              className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+            <label className="block text-sm font-medium mb-1 flex items-center gap-2"><Zap className="w-4 h-4 text-yellow-500" /> Электричество (₽/кВт·ч)</label>
+            <input type="number" step="0.01" value={rates.electricity} onChange={e => setRates({ ...rates, electricity: Number(e.target.value) })}
+              className="w-full border rounded-lg px-3 py-2 outline-none" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-              <Flame className="w-4 h-4 text-orange-500" />
-              Газ (₽/м³)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={rates.gas}
-              onChange={e => setRates({ ...rates, gas: Number(e.target.value) })}
-              className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+            <label className="block text-sm font-medium mb-1 flex items-center gap-2"><Flame className="w-4 h-4 text-orange-500" /> Газ (₽/м³)</label>
+            <input type="number" step="0.01" value={rates.gas} onChange={e => setRates({ ...rates, gas: Number(e.target.value) })}
+              className="w-full border rounded-lg px-3 py-2 outline-none" />
           </div>
         </div>
-        <button
-          onClick={handleSave}
-          className="mt-6 flex items-center gap-2 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition"
-        >
-          <Save className="w-4 h-4" /> Сохранить тарифы
+        <button onClick={handleSave}
+          className={`mt-6 flex items-center gap-2 px-6 py-2 rounded-lg text-white transition ${saved ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700'}`}>
+          {saved ? <><CheckCircle className="w-4 h-4" /> Сохранено!</> : <><Save className="w-4 h-4" /> Сохранить тарифы</>}
         </button>
       </div>
     </div>
   );
 }
 
+// ============ TENANT DASHBOARD ============
+function TenantDashboard({ currentUser, tenants, contracts, properties, meterReadings, reminders }: {
+  currentUser: User;
+  tenants: Tenant[];
+  contracts: Contract[];
+  properties: Property[];
+  meterReadings: MeterReading[];
+  reminders: Reminder[];
+}) {
+  const tenant = tenants.find(t => t.id === currentUser.tenantId);
+  const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
+  const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
+
+  const myReadings = meterReadings.filter(r => r.propertyId === contract?.propertyId);
+  const myReminders = reminders.filter(r => r.propertyId === contract?.propertyId && !r.isCompleted);
+
+  const totalUtilities = myReadings.reduce((sum, r) => sum + r.totalAmount, 0);
+
+  return (
+    <div>
+      <h2 className="text-2xl font-bold mb-2">Добро пожаловать, {currentUser.name}!</h2>
+      <p className="text-slate-500 mb-6">Ваш личный кабинет арендатора</p>
+
+      {/* Info Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div className="bg-white rounded-xl shadow p-5">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-lg bg-emerald-50 text-emerald-600">
+              <Home className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Ваш объект</p>
+              <p className="font-bold">{property?.name || '—'}</p>
+              <p className="text-xs text-slate-400">{property?.address}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow p-5">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-lg bg-blue-50 text-blue-600">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Аренда/мес</p>
+              <p className="text-2xl font-bold">{contract?.rentAmount.toLocaleString() || 0} ₽</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow p-5">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-lg bg-purple-50 text-purple-600">
+              <Gauge className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-500">Ком. услуги (всего)</p>
+              <p className="text-2xl font-bold">{totalUtilities.toLocaleString()} ₽</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Contract Info */}
+      {contract && (
+        <div className="bg-white rounded-xl shadow p-6 mb-6">
+          <h3 className="font-semibold mb-3 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-blue-500" /> Ваш договор
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div>
+              <p className="text-slate-400">Период аренды</p>
+              <p className="font-medium">
+                {format(new Date(contract.startDate), 'd MMM yyyy', { locale: ru })} — {format(new Date(contract.endDate), 'd MMM yyyy', { locale: ru })}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-400">Осталось дней</p>
+              <p className="font-medium">{differenceInDays(new Date(contract.endDate), new Date())} дн.</p>
+            </div>
+            <div>
+              <p className="text-slate-400">Статус</p>
+              <span className="inline-block mt-1 text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">Активный</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming Reminders */}
+      <div className="bg-white rounded-xl shadow p-6">
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <Bell className="w-5 h-5 text-orange-500" /> Ваши напоминания
+        </h3>
+        {myReminders.length === 0 ? (
+          <p className="text-slate-500 text-sm">Нет активных напоминаний</p>
+        ) : (
+          <div className="space-y-2">
+            {myReminders.slice(0, 3).map(r => (
+              <div key={r.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                <div className={`w-2 h-2 rounded-full ${r.type === 'payment' ? 'bg-green-500' : r.type === 'meter_reading' ? 'bg-blue-500' : 'bg-orange-500'}`} />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">{r.title}</p>
+                  <p className="text-xs text-slate-400">{format(new Date(r.dueDate), 'd MMMM', { locale: ru })}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============ TENANT CONTRACT ============
+function TenantContractTab({ currentUser, tenants, contracts, properties }: {
+  currentUser: User;
+  tenants: Tenant[];
+  contracts: Contract[];
+  properties: Property[];
+}) {
+  const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
+  const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
+
+  if (!contract) {
+    return (
+      <div className="text-center py-12 text-slate-500">
+        <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
+        <p>У вас нет активного договора</p>
+      </div>
+    );
+  }
+
+  const daysLeft = differenceInDays(new Date(contract.endDate), new Date());
+
+  return (
+    <div>
+      <h2 className="text-2xl font-bold mb-6">Мой договор аренды</h2>
+      <div className="bg-white rounded-xl shadow p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+            <FileText className="w-6 h-6 text-blue-600" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold">{property?.name}</h3>
+            <p className="text-sm text-slate-500">{property?.address}</p>
+          </div>
+          <span className="ml-auto text-xs px-3 py-1 rounded-full bg-green-100 text-green-700">Активный</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-slate-400">Дата начала</p>
+              <p className="font-medium">{format(new Date(contract.startDate), 'd MMMM yyyy', { locale: ru })}</p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Дата окончания</p>
+              <p className="font-medium">{format(new Date(contract.endDate), 'd MMMM yyyy', { locale: ru })}</p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Осталось</p>
+              <p className={`font-medium ${daysLeft <= 30 ? 'text-orange-600' : ''}`}>{daysLeft} дней</p>
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-slate-400">Арендная плата</p>
+              <p className="text-2xl font-bold text-blue-600">{contract.rentAmount.toLocaleString()} ₽<span className="text-sm text-slate-400">/мес</span></p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Залог</p>
+              <p className="font-medium">{contract.deposit.toLocaleString()} ₽</p>
+            </div>
+          </div>
+        </div>
+
+        {contract.notes && (
+          <div className="mt-6 p-4 bg-slate-50 rounded-lg">
+            <p className="text-sm text-slate-400 mb-1">Дополнительные условия</p>
+            <p className="text-sm">{contract.notes}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============ TENANT METERS ============
+function TenantMetersTab({ currentUser, tenants, contracts, properties, meterReadings, setMeterReadings, utilityRates }: {
+  currentUser: User;
+  tenants: Tenant[];
+  contracts: Contract[];
+  properties: Property[];
+  meterReadings: MeterReading[];
+  setMeterReadings: (r: MeterReading[]) => void;
+  utilityRates: UtilityRates;
+}) {
+  const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
+  const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<Partial<MeterReading>>({
+    type: 'water_cold', previousValue: 0, currentValue: 0, tariff: utilityRates.water_cold
+  });
+
+  const meterTypeLabels: Record<string, string> = { water_cold: 'Холодная вода', water_hot: 'Горячая вода', electricity: 'Электричество', gas: 'Газ' };
+  const meterTypeUnits: Record<string, string> = { water_cold: 'м³', water_hot: 'м³', electricity: 'кВт·ч', gas: 'м³' };
+  const meterTypeIcons: Record<string, any> = { water_cold: Droplets, water_hot: Droplets, electricity: Zap, gas: Flame };
+
+  const myReadings = meterReadings.filter(r => r.propertyId === contract?.propertyId);
+
+  const handleTypeChange = (type: string) => {
+    const lastReading = myReadings.filter(r => r.type === type).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+    setForm({
+      ...form, type: type as MeterReading['type'],
+      tariff: utilityRates[type as keyof UtilityRates],
+      previousValue: lastReading?.currentValue || 0,
+      currentValue: 0,
+    });
+  };
+
+  const handleSubmit = () => {
+    if (!contract || !form.currentValue) return;
+    const consumption = (form.currentValue || 0) - (form.previousValue || 0);
+    if (consumption < 0) { alert('Текущее показание не может быть меньше предыдущего'); return; }
+    const newReading: MeterReading = {
+      id: uuidv4(), propertyId: contract.propertyId, type: form.type as MeterReading['type'],
+      previousValue: form.previousValue || 0, currentValue: form.currentValue!,
+      date: new Date().toISOString().split('T')[0], tariff: form.tariff || 0, totalAmount: consumption * (form.tariff || 0),
+    };
+    setMeterReadings([...meterReadings, newReading]);
+    setForm({ type: 'water_cold', previousValue: 0, currentValue: 0, tariff: utilityRates.water_cold });
+    setShowForm(false);
+  };
+
+  if (!contract) {
+    return (
+      <div className="text-center py-12 text-slate-500">
+        <Gauge className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет активного договора</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-2xl font-bold">Передать показания</h2>
+          <p className="text-sm text-slate-500">{property?.name}</p>
+        </div>
+        <button onClick={() => { handleTypeChange('water_cold'); setShowForm(true); }}
+          className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700">
+          <Plus className="w-4 h-4" /> Передать показания
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="bg-white rounded-xl shadow p-6 mb-6">
+          <h3 className="text-lg font-semibold mb-4">Новые показания</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Тип счётчика</label>
+              <select value={form.type || 'water_cold'} onChange={e => handleTypeChange(e.target.value)}
+                className="w-full border rounded-lg px-3 py-2 outline-none">
+                <option value="water_cold">Холодная вода</option>
+                <option value="water_hot">Горячая вода</option>
+                <option value="electricity">Электричество</option>
+                <option value="gas">Газ</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Тариф (₽)</label>
+              <input type="number" step="0.01" value={form.tariff || ''} onChange={e => setForm({ ...form, tariff: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Предыдущее ({form.type ? meterTypeUnits[form.type] : ''})</label>
+              <input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Текущее ({form.type ? meterTypeUnits[form.type] : ''}) *</label>
+              <input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })}
+                className="w-full border rounded-lg px-3 py-2 outline-none" />
+            </div>
+          </div>
+          <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+            <p className="text-sm">Расход: <span className="font-semibold">{((form.currentValue || 0) - (form.previousValue || 0)).toFixed(2)} {form.type ? meterTypeUnits[form.type] : ''}</span></p>
+            <p className="text-sm">К оплате: <span className="font-bold text-blue-600">{(((form.currentValue || 0) - (form.previousValue || 0)) * (form.tariff || 0)).toLocaleString()} ₽</span></p>
+          </div>
+          <div className="flex gap-2 mt-4">
+            <button onClick={handleSubmit} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700">
+              <Save className="w-4 h-4" /> Отправить показания
+            </button>
+            <button onClick={() => setShowForm(false)} className="flex items-center gap-2 bg-slate-200 px-4 py-2 rounded-lg hover:bg-slate-300">
+              <X className="w-4 h-4" /> Отмена
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* History */}
+      <div className="bg-white rounded-xl shadow p-6">
+        <h3 className="font-semibold mb-4">История показаний</h3>
+        {myReadings.length === 0 ? (
+          <p className="text-slate-500 text-sm">Пока нет переданных показаний</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-slate-500 border-b">
+                  <th className="pb-2 pr-4">Дата</th><th className="pb-2 pr-4">Тип</th>
+                  <th className="pb-2 pr-4">Расход</th><th className="pb-2">Сумма</th>
+                </tr>
+              </thead>
+              <tbody>
+                {myReadings.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(r => {
+                  const Icon = meterTypeIcons[r.type];
+                  return (
+                    <tr key={r.id} className="border-b border-slate-100">
+                      <td className="py-2 pr-4">{format(new Date(r.date), 'd MMM yyyy', { locale: ru })}</td>
+                      <td className="py-2 pr-4"><span className="flex items-center gap-1"><Icon className="w-3 h-3" />{meterTypeLabels[r.type]}</span></td>
+                      <td className="py-2 pr-4">{(r.currentValue - r.previousValue).toFixed(2)} {meterTypeUnits[r.type]}</td>
+                      <td className="py-2 font-semibold">{r.totalAmount.toLocaleString()} ₽</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============ TENANT BILLS ============
+function TenantBillsTab({ currentUser, tenants, contracts, meterReadings }: {
+  currentUser: User;
+  tenants: Tenant[];
+  contracts: Contract[];
+  meterReadings: MeterReading[];
+}) {
+  const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
+  const myReadings = meterReadings.filter(r => r.propertyId === contract?.propertyId);
+
+  const meterTypeLabels: Record<string, string> = { water_cold: 'Холодная вода', water_hot: 'Горячая вода', electricity: 'Электричество', gas: 'Газ' };
+
+  // Group by month
+  const byMonth: Record<string, MeterReading[]> = {};
+  myReadings.forEach(r => {
+    const month = r.date.substring(0, 7);
+    if (!byMonth[month]) byMonth[month] = [];
+    byMonth[month].push(r);
+  });
+
+  const sortedMonths = Object.keys(byMonth).sort().reverse();
+
+  if (!contract) {
+    return (
+      <div className="text-center py-12 text-slate-500">
+        <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет данных</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2 className="text-2xl font-bold mb-6">Начисления</h2>
+
+      {/* Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div className="bg-white rounded-xl shadow p-5">
+          <p className="text-sm text-slate-500">Арендная плата/мес</p>
+          <p className="text-2xl font-bold">{contract.rentAmount.toLocaleString()} ₽</p>
+        </div>
+        <div className="bg-white rounded-xl shadow p-5">
+          <p className="text-sm text-slate-500">Ком. услуги (всего)</p>
+          <p className="text-2xl font-bold text-blue-600">{myReadings.reduce((s, r) => s + r.totalAmount, 0).toLocaleString()} ₽</p>
+        </div>
+      </div>
+
+      {/* Monthly breakdown */}
+      {sortedMonths.map(month => {
+        const readings = byMonth[month];
+        const monthTotal = readings.reduce((s, r) => s + r.totalAmount, 0);
+        const [year, m] = month.split('-');
+        const monthDate = new Date(Number(year), Number(m) - 1);
+
+        return (
+          <div key={month} className="bg-white rounded-xl shadow p-5 mb-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold">{format(monthDate, 'MMMM yyyy', { locale: ru })}</h3>
+              <span className="text-lg font-bold text-blue-600">{monthTotal.toLocaleString()} ₽</span>
+            </div>
+            <div className="space-y-2">
+              {readings.map(r => (
+                <div key={r.id} className="flex items-center justify-between text-sm py-1 border-b border-slate-100 last:border-0">
+                  <span className="text-slate-600">{meterTypeLabels[r.type]}</span>
+                  <div className="flex items-center gap-4">
+                    <span className="text-slate-400">{(r.currentValue - r.previousValue).toFixed(2)} × {r.tariff} ₽</span>
+                    <span className="font-semibold w-24 text-right">{r.totalAmount.toLocaleString()} ₽</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      {myReadings.length === 0 && (
+        <div className="text-center py-12 text-slate-500">
+          <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p>Нет начислений</p>
+          <p className="text-sm">Показания появятся здесь после передачи</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============ TENANT REMINDERS ============
+function TenantRemindersTab({ currentUser, tenants, contracts, reminders, setReminders }: {
+  currentUser: User;
+  tenants: Tenant[];
+  contracts: Contract[];
+  reminders: Reminder[];
+  setReminders: (r: Reminder[]) => void;
+}) {
+  const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
+  const myReminders = reminders.filter(r => r.propertyId === contract?.propertyId);
+
+  const toggleComplete = (id: string) => setReminders(reminders.map(r => r.id === id ? { ...r, isCompleted: !r.isCompleted } : r));
+
+  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор' };
+  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700' };
+
+  if (!contract) {
+    return (
+      <div className="text-center py-12 text-slate-500">
+        <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет напоминаний</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2 className="text-2xl font-bold mb-6">Мои напоминания</h2>
+      <div className="space-y-3">
+        {myReminders.sort((a, b) => {
+          if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
+          return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        }).map(reminder => {
+          const daysUntil = differenceInDays(new Date(reminder.dueDate), new Date());
+          const isOverdue = daysUntil < 0 && !reminder.isCompleted;
+          return (
+            <div key={reminder.id} className={`bg-white rounded-xl shadow p-4 flex items-center gap-4 ${isOverdue ? 'border-l-4 border-red-500' : reminder.isCompleted ? 'opacity-60' : ''}`}>
+              <button onClick={() => toggleComplete(reminder.id)}
+                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${reminder.isCompleted ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300 hover:border-emerald-500'}`}>
+                {reminder.isCompleted && <CheckCircle className="w-4 h-4" />}
+              </button>
+              <div className="flex-1">
+                <p className={`font-medium ${reminder.isCompleted ? 'line-through text-slate-400' : ''}`}>{reminder.title}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[reminder.type]}`}>{typeLabels[reminder.type]}</span>
+                  {reminder.description && <span className="text-xs text-slate-400">{reminder.description}</span>}
+                </div>
+              </div>
+              <div className="text-right">
+                <p className={`text-sm font-medium ${isOverdue ? 'text-red-600' : daysUntil <= 3 ? 'text-orange-600' : 'text-slate-600'}`}>
+                  {format(new Date(reminder.dueDate), 'd MMM', { locale: ru })}
+                </p>
+                {!reminder.isCompleted && <p className={`text-xs ${isOverdue ? 'text-red-500' : 'text-slate-400'}`}>{isOverdue ? `Просрочено ${Math.abs(daysUntil)} дн.` : daysUntil === 0 ? 'Сегодня' : `через ${daysUntil} дн.`}</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {myReminders.length === 0 && (
+        <div className="text-center py-12 text-slate-500">
+          <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет напоминаний</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ============ MAIN APP ============
 export default function App() {
+  const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [properties, setPropertiesState] = useState<Property[]>([]);
   const [tenants, setTenantsState] = useState<Tenant[]>([]);
   const [contracts, setContractsState] = useState<Contract[]>([]);
   const [meterReadings, setMeterReadingsState] = useState<MeterReading[]>([]);
   const [reminders, setRemindersState] = useState<Reminder[]>([]);
-  const [utilityRates, setUtilityRatesState] = useState<UtilityRates>({
-    water_cold: 45.50,
-    water_hot: 220.00,
-    electricity: 7.50,
-    gas: 7.80,
-  });
+  const [utilityRates, setUtilityRatesState] = useState<UtilityRates>({ water_cold: 45.50, water_hot: 220.00, electricity: 7.50, gas: 7.80 });
+  const [users, setUsersState] = useState<User[]>([]);
 
-  // Load from localStorage
-  React.useEffect(() => {
+  useEffect(() => {
     setPropertiesState(store.getProperties());
     setTenantsState(store.getTenants());
     setContractsState(store.getContracts());
     setMeterReadingsState(store.getMeterReadings());
     setRemindersState(store.getReminders());
     setUtilityRatesState(store.getUtilityRates());
+    setUsersState(store.getUsers());
+    setCurrentUserState(store.getCurrentUser());
   }, []);
 
-  // Save helpers
-  const setProperties = (p: Property[]) => {
-    setPropertiesState(p);
-    store.saveProperties(p);
-  };
-  const setTenants = (t: Tenant[]) => {
-    setTenantsState(t);
-    store.saveTenants(t);
-  };
-  const setContracts = (c: Contract[]) => {
-    setContractsState(c);
-    store.saveContracts(c);
-  };
-  const setMeterReadings = (r: MeterReading[]) => {
-    setMeterReadingsState(r);
-    store.saveMeterReadings(r);
-  };
-  const setReminders = (r: Reminder[]) => {
-    setRemindersState(r);
-    store.saveReminders(r);
-  };
-  const setUtilityRates = (r: UtilityRates) => {
-    setUtilityRatesState(r);
-    store.saveUtilityRates(r);
+  const setProperties = (p: Property[]) => { setPropertiesState(p); store.saveProperties(p); };
+  const setTenants = (t: Tenant[]) => { setTenantsState(t); store.saveTenants(t); };
+  const setContracts = (c: Contract[]) => { setContractsState(c); store.saveContracts(c); };
+  const setMeterReadings = (r: MeterReading[]) => { setMeterReadingsState(r); store.saveMeterReadings(r); };
+  const setReminders = (r: Reminder[]) => { setRemindersState(r); store.saveReminders(r); };
+  const setUtilityRates = (r: UtilityRates) => { setUtilityRatesState(r); store.saveUtilityRates(r); };
+  const setUsers = (u: User[]) => { setUsersState(u); store.saveUsers(u); };
+
+  const handleLogin = (user: User) => {
+    setCurrentUserState(user);
+    store.setCurrentUser(user);
+    setActiveTab(user.role === 'admin' ? 'dashboard' : 'tenant-dashboard');
   };
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'dashboard':
-        return <Dashboard properties={properties} contracts={contracts} reminders={reminders} meterReadings={meterReadings} />;
-      case 'properties':
-        return <PropertiesTab properties={properties} setProperties={setProperties} tenants={tenants} contracts={contracts} />;
-      case 'contracts':
-        return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} reminders={reminders} setReminders={setReminders} />;
-      case 'meters':
-        return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
-      case 'reminders':
-        return <RemindersTab properties={properties} reminders={reminders} setReminders={setReminders} contracts={contracts} />;
-      case 'settings':
-        return <SettingsTab utilityRates={utilityRates} setUtilityRates={setUtilityRates} />;
-      default:
-        return null;
-    }
+  const handleLogout = () => {
+    setCurrentUserState(null);
+    store.setCurrentUser(null);
   };
 
-  return (
-    <div className="flex min-h-screen bg-slate-100">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
-      <main className="flex-1 p-8">
-        {renderContent()}
-      </main>
-    </div>
-  );
+  // Not logged in
+  if (!currentUser) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  // Admin panel
+  if (currentUser.role === 'admin') {
+    const renderAdminContent = () => {
+      switch (activeTab) {
+        case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} meterReadings={meterReadings} />;
+        case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} tenants={tenants} contracts={contracts} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} users={users} setUsers={setUsers} />;
+        case 'meters': return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
+        case 'reminders': return <RemindersTab properties={properties} reminders={reminders} setReminders={setReminders} contracts={contracts} />;
+        case 'users': return <UsersTab users={users} setUsers={setUsers} tenants={tenants} />;
+        case 'settings': return <SettingsTab utilityRates={utilityRates} setUtilityRates={setUtilityRates} />;
+        default: return null;
+      }
+    };
+
+    return (
+      <div className="flex min-h-screen bg-slate-100">
+        <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} />
+        <main className="flex-1 p-8">{renderAdminContent()}</main>
+      </div>
+    );
+  }
+
+  // Tenant panel
+  if (currentUser.role === 'tenant') {
+    const renderTenantContent = () => {
+      switch (activeTab) {
+        case 'tenant-dashboard': return <TenantDashboard currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} reminders={reminders} />;
+        case 'tenant-contract': return <TenantContractTab currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} />;
+        case 'tenant-meters': return <TenantMetersTab currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
+        case 'tenant-bills': return <TenantBillsTab currentUser={currentUser} tenants={tenants} contracts={contracts} meterReadings={meterReadings} />;
+        case 'tenant-reminders': return <TenantRemindersTab currentUser={currentUser} tenants={tenants} contracts={contracts} reminders={reminders} setReminders={setReminders} />;
+        default: return null;
+      }
+    };
+
+    return (
+      <div className="flex min-h-screen bg-slate-100">
+        <TenantSidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} />
+        <main className="flex-1 p-8">{renderTenantContent()}</main>
+      </div>
+    );
+  }
+
+  return null;
 }

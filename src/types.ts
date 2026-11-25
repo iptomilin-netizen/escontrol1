@@ -14,6 +14,7 @@ export interface Tenant {
   name: string;
   phone: string;
   email: string;
+  userId?: string; // связь с пользователем
 }
 
 export interface Contract {
@@ -56,4 +57,14 @@ export interface UtilityRates {
   water_hot: number;
   electricity: number;
   gas: number;
+}
+
+export interface User {
+  id: string;
+  login: string;
+  password: string;
+  role: 'admin' | 'tenant';
+  tenantId?: string; // для арендаторов — связь с Tenant
+  name: string;
+  createdAt: string;
 }
