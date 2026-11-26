@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate } from './types';
+import { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate, HandoverAct, HandoverItem } from './types';
 import { v4 as uuidv4 } from 'uuid';
 import * as store from './store';
 import {
@@ -7,14 +7,139 @@ import {
   CheckCircle, XCircle, Home, TrendingUp, AlertTriangle,
   Calendar, Phone, ChevronRight, Save, X, Droplets, Zap, Flame,
   LogOut, User as UserIcon, Users, Shield, Eye, EyeOff, Lock,
-  Camera, Upload, CreditCard, FileCheck, Briefcase, Key, Menu, PenTool
+  Camera, Upload, CreditCard, FileCheck, Briefcase, Key, Menu, PenTool, ClipboardList, Group
 } from 'lucide-react';
-import { format, differenceInDays, isAfter } from 'date-fns';
+import { format, differenceInDays, isAfter, addMonths } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import SignaturePad from './SignaturePad';
 import PassportOCR from './PassportOCR';
 import ContractView from './ContractView';
 import { useIsMobile } from './hooks';
+
+// ============ PDN CONSENT MODAL ============
+function PdnConsentModal({ onAccept, onDecline, partyName }: { onAccept: () => void; onDecline: () => void; partyName: string }) {
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl p-6">
+        <h3 className="text-lg font-semibold mb-3">Согласие на обработку персональных данных</h3>
+        <div className="text-sm text-slate-600 space-y-2 mb-4 max-h-60 overflow-y-auto">
+          <p>Я, <strong>{partyName}</strong>, в соответствии с требованиями Федерального закона №152-ФЗ «О персональных данных» даю согласие на обработку моих персональных данных.</p>
+          <p><strong>Цель обработки:</strong> исполнение договора аренды недвижимости.</p>
+          <p><strong>Перечень данных:</strong> ФИО, паспортные данные, контактная информация.</p>
+          <p><strong>Срок действия:</strong> до момента отзыва согласия.</p>
+          <p>Я проинформирован о праве отозвать настоящее согласие путём направления письменного заявления.</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onDecline} className="flex-1 bg-slate-200 px-4 py-2.5 rounded-lg hover:bg-slate-300">Не согласен</button>
+          <button onClick={onAccept} className="flex-1 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700">Согласен</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ RENEWAL CONFIRM MODAL ============
+function RenewalConfirmModal({ contract, property, role, onConfirm, onCancel }: {
+  contract: Contract; property: Property | undefined; role: 'tenant' | 'owner'; onConfirm: () => void; onCancel: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-6">
+        <h3 className="text-lg font-semibold mb-3">Подтверждение продления договора</h3>
+        <p className="text-sm text-slate-600 mb-4">
+          Вы ({role === 'tenant' ? 'арендатор' : 'собственник'}) подтверждаете продление договора аренды объекта «{property?.name}» на новый период?
+        </p>
+        <div className="bg-slate-50 rounded-lg p-3 text-sm mb-4">
+          <p>Арендная плата: <strong>{contract.rentAmount.toLocaleString()} ₽/мес</strong></p>
+          <p>Новый период: <strong>{format(new Date(contract.endDate), 'd MMM yyyy', { locale: ru })} — {format(addMonths(new Date(contract.endDate), 11), 'd MMM yyyy', { locale: ru })}</strong></p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onCancel} className="flex-1 bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button>
+          <button onClick={onConfirm} className="flex-1 bg-green-600 text-white px-4 py-2.5 rounded-lg hover:bg-green-700">Подтверждаю</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ HANDOVER ACT MODAL ============
+function HandoverActModal({ contract, property, onSave, onClose }: {
+  contract: Contract; property: Property | undefined; onSave: (act: HandoverAct) => void; onClose: () => void;
+}) {
+  const defaultItems: HandoverItem[] = [
+    { id: uuidv4(), name: 'Диван', category: 'furniture', checked: false },
+    { id: uuidv4(), name: 'Стол обеденный', category: 'furniture', checked: false },
+    { id: uuidv4(), name: 'Стулья (4 шт)', category: 'furniture', checked: false },
+    { id: uuidv4(), name: 'Кровать двуспальная', category: 'furniture', checked: false },
+    { id: uuidv4(), name: 'Шкаф', category: 'furniture', checked: false },
+    { id: uuidv4(), name: 'Телевизор', category: 'appliances', checked: false },
+    { id: uuidv4(), name: 'Холодильник', category: 'appliances', checked: false },
+    { id: uuidv4(), name: 'Стиральная машина', category: 'appliances', checked: false },
+    { id: uuidv4(), name: 'Микроволновка', category: 'appliances', checked: false },
+    { id: uuidv4(), name: 'Кондиционер', category: 'appliances', checked: false },
+    { id: uuidv4(), name: 'Ключи от квартиры', category: 'other', checked: false },
+    { id: uuidv4(), name: 'Пульт от ТВ', category: 'other', checked: false },
+  ];
+  const [items, setItems] = useState<HandoverItem[]>(defaultItems);
+  const [notes, setNotes] = useState('');
+  const [newItem, setNewItem] = useState('');
+
+  const toggleItem = (id: string) => setItems(items.map(i => i.id === id ? { ...i, checked: !i.checked } : i));
+  const setCondition = (id: string, condition: string) => setItems(items.map(i => i.id === id ? { ...i, condition } : i));
+  const addItem = () => {
+    if (newItem.trim()) { setItems([...items, { id: uuidv4(), name: newItem.trim(), category: 'other', checked: false }]); setNewItem(''); }
+  };
+
+  const handleSave = () => {
+    const act: HandoverAct = {
+      id: uuidv4(), contractId: contract.id, date: new Date().toISOString().split('T')[0],
+      items, notes, createdAt: new Date().toISOString(),
+    };
+    onSave(act);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="p-4 border-b flex items-center justify-between flex-shrink-0">
+          <div><h3 className="font-semibold text-lg">Акт приема-передачи</h3><p className="text-sm text-slate-500">{property?.name}</p></div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="p-4 overflow-y-auto flex-1">
+          <p className="text-sm text-slate-600 mb-3">Отметьте имущество, передаваемое арендатору:</p>
+          <div className="space-y-2">
+            {items.map(item => (
+              <div key={item.id} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+                <input type="checkbox" checked={item.checked} onChange={() => toggleItem(item.id)} className="w-5 h-5 rounded" />
+                <span className="flex-1 text-sm">{item.name}</span>
+                {item.checked && (
+                  <input type="text" value={item.condition || ''} onChange={e => setCondition(item.id, e.target.value)}
+                    placeholder="Состояние..." className="text-xs border rounded px-2 py-1 w-40 outline-none" />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2 mt-3">
+            <input type="text" value={newItem} onChange={e => setNewItem(e.target.value)} onKeyDown={e => e.key === 'Enter' && addItem()}
+              placeholder="Добавить предмет..." className="flex-1 border rounded-lg px-3 py-2 text-sm outline-none" />
+            <button onClick={addItem} className="bg-blue-100 text-blue-600 px-3 py-2 rounded-lg"><Plus className="w-4 h-4" /></button>
+          </div>
+          <div className="mt-4">
+            <label className="block text-sm font-medium mb-1">Примечания</label>
+            <textarea value={notes} onChange={e => setNotes(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm outline-none h-20" placeholder="Дополнительная информация" />
+          </div>
+        </div>
+        <div className="p-4 border-t bg-slate-50 flex gap-2 flex-shrink-0">
+          <button onClick={onClose} className="px-4 py-2.5 bg-white border border-slate-300 rounded-lg">Отмена</button>
+          <div className="flex-1" />
+          <button onClick={handleSave} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+            <Save className="w-4 h-4" /> Сохранить акт
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ============ LOGIN ============
 function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
@@ -28,219 +153,122 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
     const users = store.getUsers();
     const user = users.find(u => u.login === login && u.password === password);
     if (user) { store.setCurrentUser(user); onLogin(user); }
-    else { setError('Неверный логин или пароль'); }
+    else setError('Неверный логин или пароль');
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-800 via-blue-900 to-slate-900 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md">
         <div className="text-center mb-6">
-          <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Building2 className="w-8 h-8 text-blue-600" />
-          </div>
+          <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4"><Building2 className="w-8 h-8 text-blue-600" /></div>
           <h1 className="text-2xl font-bold">Управление недвижимостью</h1>
           <p className="text-slate-500 mt-1">Войдите в систему</p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Логин</label>
-            <input type="text" value={login} onChange={e => { setLogin(e.target.value); setError(''); }}
-              className="w-full border rounded-lg px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Логин" autoFocus />
-          </div>
+          <div><label className="block text-sm font-medium mb-1">Логин</label><input type="text" value={login} onChange={e => { setLogin(e.target.value); setError(''); }} className="w-full border rounded-lg px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Логин" autoFocus /></div>
           <div>
             <label className="block text-sm font-medium mb-1">Пароль</label>
             <div className="relative">
-              <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => { setPassword(e.target.value); setError(''); }}
-                className="w-full border rounded-lg px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Пароль" />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
+              <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => { setPassword(e.target.value); setError(''); }} className="w-full border rounded-lg px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Пароль" />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button>
             </div>
           </div>
           {error && <div className="bg-red-50 text-red-600 text-sm px-3 py-2 rounded-lg">{error}</div>}
           <button type="submit" className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700">Войти</button>
         </form>
-        <div className="mt-4 p-3 bg-slate-50 rounded-lg text-xs text-slate-600">
-          <p className="font-medium mb-1">Демо: admin / admin</p>
-        </div>
+        <div className="mt-4 p-3 bg-slate-50 rounded-lg text-xs text-slate-600"><p className="font-medium mb-1">Демо: admin / admin</p></div>
       </div>
     </div>
   );
 }
 
-// ============ ADMIN SIDEBAR ============
-function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
+// ============ SIDEBARS ============
+function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose, menuItems, color, activeColor }: {
   activeTab: string; setActiveTab: (tab: string) => void; currentUser: User; onLogout: () => void;
   isMobile: boolean; isOpen: boolean; onClose: () => void;
+  menuItems: { id: string; label: string; icon: any }[]; color: string; activeColor: string;
 }) {
-  const menuItems = [
-    { id: 'dashboard', label: 'Обзор', icon: Home },
-    { id: 'properties', label: 'Объекты', icon: Building2 },
-    { id: 'contracts', label: 'Договоры аренды', icon: FileText },
-    { id: 'owners', label: 'Собственники', icon: Key },
-    { id: 'management', label: 'Управление', icon: Briefcase },
-    { id: 'templates', label: 'Шаблоны', icon: FileCheck },
-    { id: 'meters', label: 'Счётчики', icon: Gauge },
-    { id: 'reminders', label: 'Напоминания', icon: Bell },
-    { id: 'users', label: 'Пользователи', icon: Users },
-    { id: 'settings', label: 'Тарифы', icon: TrendingUp },
-  ];
   const handleClick = (tab: string) => { setActiveTab(tab); if (isMobile) onClose(); };
+  const roleLabel = currentUser.role === 'admin' ? 'Администратор' : currentUser.role === 'owner' ? 'Собственник' : 'Арендатор';
   const content = (
     <>
       <div className="flex items-center gap-2 mb-6 px-2">
-        <Building2 className="w-7 h-7 text-blue-400" />
-        <div className="flex-1"><h1 className="text-base font-bold">Управление</h1><p className="text-xs text-slate-400">Администратор</p></div>
-        {isMobile && <button onClick={onClose} className="p-2 hover:bg-slate-700 rounded-lg"><X className="w-5 h-5" /></button>}
+        <Building2 className="w-7 h-7 text-white/80" />
+        <div className="flex-1"><h1 className="text-base font-bold text-white">Недвижимость</h1><p className="text-xs text-white/60">{roleLabel}</p></div>
+        {isMobile && <button onClick={onClose} className="p-2 text-white/60 hover:text-white"><X className="w-5 h-5" /></button>}
       </div>
       <nav className="flex-1 overflow-y-auto">
         {menuItems.map(item => (
           <button key={item.id} onClick={() => handleClick(item.id)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 text-sm transition ${activeTab === item.id ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`}>
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 text-sm transition ${activeTab === item.id ? `${activeColor} text-white` : 'text-white/70 hover:bg-white/10'}`}>
             <item.icon className="w-5 h-5" /><span>{item.label}</span>
           </button>
         ))}
       </nav>
-      <div className="border-t border-slate-700 pt-3 mt-3">
+      <div className="border-t border-white/20 pt-3 mt-3">
         <div className="flex items-center gap-2 px-2 mb-2">
-          <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center"><Shield className="w-4 h-4" /></div>
-          <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate text-white">{currentUser.name}</p></div>
+          <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center"><UserIcon className="w-4 h-4 text-white" /></div>
+          <div className="flex-1 min-w-0"><p className="text-sm font-medium text-white truncate">{currentUser.name}</p><p className="text-xs text-white/50">{roleLabel}</p></div>
         </div>
-        <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg text-sm"><LogOut className="w-4 h-4" />Выйти</button>
+        <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg text-sm"><LogOut className="w-4 h-4" />Выйти</button>
       </div>
     </>
   );
   if (isMobile) {
     if (!isOpen) return null;
-    return (<><div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} /><aside className="fixed left-0 top-0 bottom-0 w-64 bg-slate-800 text-white p-4 flex flex-col z-50">{content}</aside></>);
+    return (<><div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} /><aside className={`fixed left-0 top-0 bottom-0 w-64 ${color} p-4 flex flex-col z-50`}>{content}</aside></>);
   }
-  return <aside className="w-60 bg-slate-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">{content}</aside>;
+  return <aside className={`w-60 ${color} min-h-screen p-4 flex flex-col flex-shrink-0`}>{content}</aside>;
 }
 
-// ============ TENANT SIDEBAR ============
-function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
-  activeTab: string; setActiveTab: (tab: string) => void; currentUser: User; onLogout: () => void;
-  isMobile: boolean; isOpen: boolean; onClose: () => void;
-}) {
-  const menuItems = [
-    { id: 'tenant-dashboard', label: 'Мой кабинет', icon: Home },
-    { id: 'tenant-contract', label: 'Мой договор', icon: FileText },
-    { id: 'tenant-meters', label: 'Показания', icon: Gauge },
-    { id: 'tenant-bills', label: 'Начисления', icon: TrendingUp },
-    { id: 'tenant-reminders', label: 'Напоминания', icon: Bell },
-  ];
-  const handleClick = (tab: string) => { setActiveTab(tab); if (isMobile) onClose(); };
-  const content = (
-    <>
-      <div className="flex items-center gap-2 mb-6 px-2">
-        <Home className="w-7 h-7 text-emerald-300" />
-        <div className="flex-1"><h1 className="text-base font-bold">Мой дом</h1><p className="text-xs text-emerald-300">Личный кабинет</p></div>
-        {isMobile && <button onClick={onClose} className="p-2 hover:bg-emerald-700 rounded-lg"><X className="w-5 h-5" /></button>}
-      </div>
-      <nav className="flex-1 overflow-y-auto">
-        {menuItems.map(item => (
-          <button key={item.id} onClick={() => handleClick(item.id)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 text-sm transition ${activeTab === item.id ? 'bg-emerald-600 text-white' : 'text-emerald-100 hover:bg-emerald-700'}`}>
-            <item.icon className="w-5 h-5" /><span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="border-t border-emerald-700 pt-3 mt-3">
-        <div className="flex items-center gap-2 px-2 mb-2">
-          <div className="w-8 h-8 bg-emerald-600 rounded-full flex items-center justify-center"><UserIcon className="w-4 h-4" /></div>
-          <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate text-white">{currentUser.name}</p></div>
-        </div>
-        <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-emerald-300 hover:text-white hover:bg-emerald-700 rounded-lg text-sm"><LogOut className="w-4 h-4" />Выйти</button>
-      </div>
-    </>
-  );
-  if (isMobile) {
-    if (!isOpen) return null;
-    return (<><div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} /><aside className="fixed left-0 top-0 bottom-0 w-64 bg-emerald-800 text-white p-4 flex flex-col z-50">{content}</aside></>);
-  }
-  return <aside className="w-60 bg-emerald-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">{content}</aside>;
-}
+// ============ ADMIN MENU ============
+const adminMenu = [
+  { id: 'dashboard', label: 'Обзор', icon: Home },
+  { id: 'properties', label: 'Объекты', icon: Building2 },
+  { id: 'contracts', label: 'Договоры аренды', icon: FileText },
+  { id: 'owners', label: 'Собственники', icon: Key },
+  { id: 'management', label: 'Управление (ДУ)', icon: Briefcase },
+  { id: 'templates', label: 'Шаблоны', icon: FileCheck },
+  { id: 'meters', label: 'Счётчики', icon: Gauge },
+  { id: 'reminders', label: 'Напоминания', icon: Bell },
+  { id: 'users', label: 'Пользователи', icon: Users },
+  { id: 'settings', label: 'Тарифы', icon: TrendingUp },
+];
 
-// ============ OWNER SIDEBAR ============
-function OwnerSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
-  activeTab: string; setActiveTab: (tab: string) => void; currentUser: User; onLogout: () => void;
-  isMobile: boolean; isOpen: boolean; onClose: () => void;
-}) {
-  const menuItems = [
-    { id: 'owner-dashboard', label: 'Мои объекты', icon: Home },
-    { id: 'owner-contracts', label: 'Договоры аренды', icon: FileText },
-    { id: 'owner-management', label: 'Управление', icon: Briefcase },
-    { id: 'owner-passport', label: 'Паспорт', icon: CreditCard },
-    { id: 'owner-reminders', label: 'Напоминания', icon: Bell },
-  ];
-  const handleClick = (tab: string) => { setActiveTab(tab); if (isMobile) onClose(); };
-  const content = (
-    <>
-      <div className="flex items-center gap-2 mb-6 px-2">
-        <Key className="w-7 h-7 text-amber-300" />
-        <div className="flex-1"><h1 className="text-base font-bold">Собственник</h1><p className="text-xs text-amber-300">Личный кабинет</p></div>
-        {isMobile && <button onClick={onClose} className="p-2 hover:bg-amber-700 rounded-lg"><X className="w-5 h-5" /></button>}
-      </div>
-      <nav className="flex-1 overflow-y-auto">
-        {menuItems.map(item => (
-          <button key={item.id} onClick={() => handleClick(item.id)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 text-sm transition ${activeTab === item.id ? 'bg-amber-600 text-white' : 'text-amber-100 hover:bg-amber-700'}`}>
-            <item.icon className="w-5 h-5" /><span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="border-t border-amber-700 pt-3 mt-3">
-        <div className="flex items-center gap-2 px-2 mb-2">
-          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center"><Key className="w-4 h-4" /></div>
-          <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate text-white">{currentUser.name}</p></div>
-        </div>
-        <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 text-amber-300 hover:text-white hover:bg-amber-700 rounded-lg text-sm"><LogOut className="w-4 h-4" />Выйти</button>
-      </div>
-    </>
-  );
-  if (isMobile) {
-    if (!isOpen) return null;
-    return (<><div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} /><aside className="fixed left-0 top-0 bottom-0 w-64 bg-amber-800 text-white p-4 flex flex-col z-50">{content}</aside></>);
-  }
-  return <aside className="w-60 bg-amber-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">{content}</aside>;
-}
-
-// ============ DASHBOARD (Admin) ============
-function Dashboard({ properties, contracts, reminders, meterReadings }: {
-  properties: Property[]; contracts: Contract[]; reminders: Reminder[]; meterReadings: MeterReading[];
-}) {
-  const activeContracts = contracts.filter(c => c.status === 'signed');
-  const pendingContracts = contracts.filter(c => c.status === 'pending_signatures');
-  const upcomingReminders = reminders.filter(r => !r.isCompleted).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).slice(0, 5);
-  const totalRent = activeContracts.reduce((sum, c) => sum + c.rentAmount, 0);
+// ============ DASHBOARD ============
+function Dashboard({ properties, contracts, reminders, owners }: { properties: Property[]; contracts: Contract[]; reminders: Reminder[]; owners: Owner[]; }) {
+  const signed = contracts.filter(c => c.status === 'signed');
+  const pending = contracts.filter(c => c.status === 'pending_signatures');
+  const totalRent = signed.reduce((s, c) => s + c.rentAmount, 0);
+  const upcoming = reminders.filter(r => !r.isCompleted).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).slice(0, 5);
 
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">Обзор</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <StatCard icon={Building2} label="Объектов" value={properties.length} color="blue" />
-        <StatCard icon={FileText} label="Активных" value={activeContracts.length} color="green" />
+        <StatCard icon={FileText} label="Договоров" value={signed.length} color="green" />
         <StatCard icon={TrendingUp} label="Доход/мес" value={`${totalRent.toLocaleString()} ₽`} color="purple" />
-        <StatCard icon={AlertTriangle} label="Ожидают подписи" value={pendingContracts.length} color="orange" />
+        <StatCard icon={AlertTriangle} label="Ожидают подписи" value={pending.length} color="orange" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
         <div className="bg-white rounded-xl shadow p-4 md:p-6">
           <h3 className="font-semibold mb-3 flex items-center gap-2"><Bell className="w-5 h-5 text-orange-500" />Уведомления</h3>
-          {upcomingReminders.length === 0 ? <p className="text-slate-500 text-sm">Нет уведомлений</p> : (
-            <div className="space-y-2">{upcomingReminders.map(r => (
-              <div key={r.id} className="flex items-center gap-3 p-2 bg-slate-50 rounded-lg">
+          {upcoming.length === 0 ? <p className="text-slate-500 text-sm">Нет уведомлений</p> : (
+            <div className="space-y-2">{upcoming.map(r => (
+              <div key={r.id} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
                 <div className={`w-2 h-2 rounded-full ${r.type === 'sign_contract' ? 'bg-blue-500' : r.type === 'payment' ? 'bg-green-500' : 'bg-orange-500'}`} />
-                <div className="flex-1 min-w-0"><p className="text-sm font-medium truncate">{r.title}</p><p className="text-xs text-slate-400">{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p></div>
+                <div className="flex-1 min-w-0"><p className="text-sm truncate">{r.title}</p><p className="text-xs text-slate-400">{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p></div>
               </div>
             ))}</div>
           )}
         </div>
         <div className="bg-white rounded-xl shadow p-4 md:p-6">
-          <h3 className="font-semibold mb-3 flex items-center gap-2"><FileText className="w-5 h-5 text-blue-500" />Договоры</h3>
+          <h3 className="font-semibold mb-3">Статусы договоров</h3>
           <div className="space-y-2">
-            <div className="flex justify-between p-2 bg-green-50 rounded-lg"><span className="text-sm">Подписано</span><span className="font-bold text-green-700">{activeContracts.length}</span></div>
-            <div className="flex justify-between p-2 bg-yellow-50 rounded-lg"><span className="text-sm">Ожидают подписи</span><span className="font-bold text-yellow-700">{pendingContracts.length}</span></div>
-            <div className="flex justify-between p-2 bg-slate-50 rounded-lg"><span className="text-sm">Черновики</span><span className="font-bold">{contracts.filter(c => c.status === 'draft').length}</span></div>
+            <div className="flex justify-between p-2 bg-green-50 rounded-lg text-sm"><span>Подписано</span><span className="font-bold text-green-700">{signed.length}</span></div>
+            <div className="flex justify-between p-2 bg-yellow-50 rounded-lg text-sm"><span>Ожидают подписи</span><span className="font-bold text-yellow-700">{pending.length}</span></div>
+            <div className="flex justify-between p-2 bg-slate-50 rounded-lg text-sm"><span>Черновики</span><span className="font-bold">{contracts.filter(c => c.status === 'draft').length}</span></div>
           </div>
         </div>
       </div>
@@ -253,7 +281,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
   return (
     <div className="bg-white rounded-xl shadow p-3 md:p-5">
       <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
-        <div className={`p-2 md:p-3 rounded-lg ${colors[color]} self-start`}><Icon className="w-5 h-5 md:w-6 md:h-6" /></div>
+        <div className={`p-2 md:p-3 rounded-lg ${colors[color]}`}><Icon className="w-5 h-5 md:w-6 md:h-6" /></div>
         <div className="min-w-0"><p className="text-xs md:text-sm text-slate-500 truncate">{label}</p><p className="text-lg md:text-2xl font-bold truncate">{value}</p></div>
       </div>
     </div>
@@ -261,27 +289,24 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
 }
 
 // ============ PROPERTIES ============
-function PropertiesTab({ properties, setProperties, tenants, contracts }: {
-  properties: Property[]; setProperties: (p: Property[]) => void; tenants: Tenant[]; contracts: Contract[];
-}) {
+function PropertiesTab({ properties, setProperties, owners }: { properties: Property[]; setProperties: (p: Property[]) => void; owners: Owner[]; }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Property | null>(null);
-  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, notes: '' });
+  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' });
+  const typeLabels: Record<string, string> = { apartment: 'Квартира', house: 'Дом', commercial: 'Коммерция', room: 'Комната' };
 
   const handleSubmit = () => {
-    if (!form.name || !form.address) return;
+    if (!form.name || !form.address || !form.ownerId) return;
     if (editing) { setProperties(properties.map(p => p.id === editing.id ? { ...p, ...form } as Property : p)); }
-    else { setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, notes: form.notes || '', createdAt: new Date().toISOString() }]); }
-    resetForm();
+    else { setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, notes: '', createdAt: new Date().toISOString() }]); }
+    setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(false); setEditing(null);
   };
-  const resetForm = () => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, notes: '' }); setShowForm(false); setEditing(null); };
-  const typeLabels: Record<string, string> = { apartment: 'Квартира', house: 'Дом', commercial: 'Коммерция', room: 'Комната' };
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
         <h2 className="text-xl md:text-2xl font-bold">Объекты недвижимости</h2>
-        <button onClick={() => { resetForm(); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
+        <button onClick={() => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
       </div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
@@ -289,20 +314,20 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Название *</label><input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Адрес *</label><input type="text" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Собственник *</label><select value={form.ownerId || ''} onChange={e => setForm({ ...form, ownerId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{owners.map(o => <option key={o.id} value={o.id}>{o.fullName}</option>)}</select></div>
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="apartment">Квартира</option><option value="house">Дом</option><option value="commercial">Коммерция</option><option value="room">Комната</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Площадь (м²)</label><input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Комнат</label><input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
           <div className="flex flex-col-reverse md:flex-row gap-2 mt-4">
-            <button onClick={resetForm} className="bg-slate-200 px-4 py-2.5 rounded-lg hover:bg-slate-300">Отмена</button>
+            <button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button>
             <button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700">Сохранить</button>
           </div>
         </div>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {properties.map(property => {
-          const contract = contracts.find(c => c.propertyId === property.id && c.status === 'signed');
-          const tenant = contract ? tenants.find(t => t.id === contract.tenantId) : null;
+          const owner = owners.find(o => o.id === property.ownerId);
           return (
             <div key={property.id} className="bg-white rounded-xl shadow p-5">
               <div className="flex items-start justify-between mb-2">
@@ -310,8 +335,7 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
                 <span className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-full">{typeLabels[property.type]}</span>
               </div>
               <p className="text-sm text-slate-600">{property.area} м² • {property.rooms} комн.</p>
-              {tenant && <p className="text-sm text-blue-600 mt-1">{tenant.name} • {contract?.rentAmount.toLocaleString()} ₽/мес</p>}
-              {!contract && <p className="text-sm text-orange-500 mt-1">Свободно</p>}
+              <p className="text-sm text-amber-600 mt-1">👤 {owner?.fullName || '—'}</p>
               <div className="flex gap-1 mt-2">
                 <button onClick={() => { setForm(property); setEditing(property); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button>
                 <button onClick={() => { if (confirm('Удалить?')) setProperties(properties.filter(p => p.id !== property.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
@@ -326,7 +350,7 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
 
 // ============ CONTRACTS (новая логика) ============
 function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders,
-  onSign, onView, onOCR }: {
+  onSign, onView, onOCR, onHandover }: {
   properties: Property[]; tenants: Tenant[]; contracts: Contract[];
   setContracts: (c: Contract[]) => void; setTenants: (t: Tenant[]) => void;
   owners: Owner[]; users: User[]; setUsers: (u: User[]) => void;
@@ -334,21 +358,39 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   onSign: (c: Contract, role: 'tenant' | 'owner') => void;
   onView: (c: Contract) => void;
   onOCR: (contractId: string, role: 'tenant' | 'owner') => void;
+  onHandover: (c: Contract) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
+  const today = new Date().toISOString().split('T')[0];
+  const defaultEnd = addMonths(new Date(), 11).toISOString().split('T')[0];
   const [form, setForm] = useState<Partial<Contract>>({
-    propertyId: '', ownerId: '', tenantId: '', startDate: '', endDate: '',
+    propertyId: '', ownerId: '', tenantId: '', startDate: today, endDate: defaultEnd,
     rentAmount: 0, deposit: 0, notes: '', contractTerms: [],
-    tenantPassport: { fullName: '', series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
-    ownerPassport: { fullName: '', series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
+    tenantPassport: { series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
+    ownerPassport: { series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
+    tenantPdnConsent: false, ownerPdnConsent: false,
   });
   const [newTenantName, setNewTenantName] = useState('');
   const [newTenantPhone, setNewTenantPhone] = useState('');
   const [newTenantLogin, setNewTenantLogin] = useState('');
   const [newTenantPassword, setNewTenantPassword] = useState('');
   const [editingTerms, setEditingTerms] = useState(false);
+  const [groupBy, setGroupBy] = useState<'none' | 'owner' | 'property'>('none');
   const templates = store.getContractTemplates();
+
+  // При выборе объекта подставляем собственника
+  const handlePropertySelect = (propertyId: string) => {
+    const prop = properties.find(p => p.id === propertyId);
+    if (prop) {
+      const owner = owners.find(o => o.id === prop.ownerId);
+      setForm({
+        ...form, propertyId,
+        ownerId: prop.ownerId,
+        ownerPassport: owner ? { series: owner.passportSeries || '', number: owner.passportNumber || '', issuedBy: owner.passportIssuedBy || '', issueDate: owner.passportDate || '', registrationAddress: owner.registrationAddress || '' } : form.ownerPassport,
+      });
+    }
+  };
 
   const applyTemplate = (templateId: string) => {
     const t = templates.find(t => t.id === templateId);
@@ -369,7 +411,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
       tenantId = nt.id;
     }
     if (!tenantId) return;
-    const owner = owners.find(o => o.id === form.ownerId);
+
     if (editingContract) {
       setContracts(contracts.map(c => c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c));
     } else {
@@ -378,39 +420,116 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         startDate: form.startDate!, endDate: form.endDate!, rentAmount: form.rentAmount!,
         deposit: form.deposit || 0, status: 'draft', notes: form.notes || '',
         contractTerms: form.contractTerms || [],
-        tenantPassport: form.tenantPassport,
-        ownerPassport: owner ? { fullName: owner.fullName, series: owner.passportSeries || '', number: owner.passportNumber || '', issuedBy: owner.passportIssuedBy || '', issueDate: owner.passportDate || '', registrationAddress: owner.registrationAddress || '' } : undefined,
+        tenantPassport: form.tenantPassport, ownerPassport: form.ownerPassport,
+        tenantPdnConsent: form.tenantPdnConsent, ownerPdnConsent: form.ownerPdnConsent,
         createdAt: new Date().toISOString(),
       };
       setContracts([...contracts, nc]);
-      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: nc.propertyId, contractId: nc.id, title: 'Подписать договор', description: `По объекту "${properties.find(p => p.id === nc.propertyId)?.name}"`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
     }
     resetForm();
   };
 
   const resetForm = () => {
-    setForm({ propertyId: '', ownerId: '', tenantId: '', startDate: '', endDate: '', rentAmount: 0, deposit: 0, notes: '', contractTerms: [], tenantPassport: { fullName: '', series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' }, ownerPassport: { fullName: '', series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' } });
+    setForm({ propertyId: '', ownerId: '', tenantId: '', startDate: today, endDate: defaultEnd, rentAmount: 0, deposit: 0, notes: '', contractTerms: [],
+      tenantPassport: { series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
+      ownerPassport: { series: '', number: '', issuedBy: '', issueDate: '', registrationAddress: '' },
+      tenantPdnConsent: false, ownerPdnConsent: false });
     setShowForm(false); setEditingContract(null); setEditingTerms(false);
     setNewTenantName(''); setNewTenantPhone(''); setNewTenantLogin(''); setNewTenantPassword('');
+  };
+
+  const sendToSign = (contract: Contract) => {
+    const updated = { ...contract, status: 'pending_signatures' as const };
+    setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+    // Уведомление собственнику
+    setReminders([...reminders,
+      { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: 'Подпишите договор', description: `Договор по "${properties.find(p => p.id === contract.propertyId)?.name}" ожидает вашей подписи`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() },
+    ]);
   };
 
   const statusLabels: Record<string, string> = { draft: 'Черновик', pending_signatures: 'Ожидает подписания', signed: 'Подписан', terminated: 'Расторгнут' };
   const statusColors: Record<string, string> = { draft: 'bg-slate-100 text-slate-700', pending_signatures: 'bg-yellow-100 text-yellow-700', signed: 'bg-green-100 text-green-700', terminated: 'bg-red-100 text-red-700' };
 
+  // Группировка
+  const renderContracts = () => {
+    const list = contracts;
+    if (groupBy === 'none') {
+      return list.map(c => renderContractCard(c));
+    }
+    const groups: Record<string, Contract[]> = {};
+    list.forEach(c => {
+      const key = groupBy === 'owner' ? (owners.find(o => o.id === c.ownerId)?.fullName || '—') : (properties.find(p => p.id === c.propertyId)?.name || '—');
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(c);
+    });
+    return Object.entries(groups).map(([group, items]) => (
+      <div key={group} className="mb-6">
+        <h3 className="font-semibold text-lg mb-2 flex items-center gap-2"><Group className="w-5 h-5 text-slate-400" />{group}</h3>
+        <div className="space-y-3">{items.map(c => renderContractCard(c))}</div>
+      </div>
+    ));
+  };
+
+  const renderContractCard = (contract: Contract) => {
+    const property = properties.find(p => p.id === contract.propertyId);
+    const tenant = tenants.find(t => t.id === contract.tenantId);
+    const owner = owners.find(o => o.id === contract.ownerId);
+    return (
+      <div key={contract.id} className="bg-white rounded-xl shadow p-4 md:p-5">
+        <div className="flex flex-col md:flex-row md:items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <h3 className="font-semibold truncate">{property?.name || 'Объект'}</h3>
+              <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[contract.status]}`}>{statusLabels[contract.status]}</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-sm text-slate-600">
+              <div><span className="text-slate-400">Собств.:</span> {owner?.fullName || '—'}</div>
+              <div><span className="text-slate-400">Аренд.:</span> {tenant?.name || '—'}</div>
+              <div><span className="text-slate-400">Платёж:</span> <span className="font-semibold">{contract.rentAmount.toLocaleString()} ₽</span></div>
+            </div>
+            <div className="flex flex-wrap gap-3 mt-2 text-xs">
+              {contract.tenantSignature && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="w-3 h-3" />Арендатор</span>}
+              {contract.ownerSignature && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="w-3 h-3" />Собственник</span>}
+              {!contract.tenantSignature && contract.status !== 'draft' && <span className="text-yellow-600">⏳ Арендатор</span>}
+              {!contract.ownerSignature && contract.status !== 'draft' && <span className="text-yellow-600">⏳ Собственник</span>}
+              {contract.handoverAct && <span className="text-blue-600 flex items-center gap-1"><ClipboardList className="w-3 h-3" />Акт передан</span>}
+            </div>
+          </div>
+          <div className="flex gap-1 flex-shrink-0 flex-wrap">
+            <button onClick={() => onView(contract)} className="p-2 text-slate-400 hover:text-blue-600" title="Просмотр"><Eye className="w-4 h-4" /></button>
+            {contract.status === 'draft' && <button onClick={() => { setForm(contract); setEditingContract(contract); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать"><Edit2 className="w-4 h-4" /></button>}
+            {contract.status === 'draft' && <button onClick={() => sendToSign(contract)} className="p-2 text-yellow-600 hover:bg-yellow-50" title="Отправить на подпись"><PenTool className="w-4 h-4" /></button>}
+            {contract.status === 'signed' && !contract.handoverAct && <button onClick={() => onHandover(contract)} className="p-2 text-blue-600 hover:bg-blue-50" title="Акт приема-передачи"><ClipboardList className="w-4 h-4" /></button>}
+            {(contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'owner')} className="p-2 text-amber-600 hover:bg-amber-50" title="Подписать (собств.)"><PenTool className="w-4 h-4" /></button>}
+            {(contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'tenant')} className="p-2 text-emerald-600 hover:bg-emerald-50" title="Подписать (аренд.)"><PenTool className="w-4 h-4 rotate-180" /></button>}
+            {contract.status !== 'terminated' && <button onClick={() => { if (confirm('Расторгнуть?')) setContracts(contracts.map(c => c.id === contract.id ? { ...c, status: 'terminated' as const } : c)); }} className="p-2 text-slate-400 hover:text-red-600"><XCircle className="w-4 h-4" /></button>}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
         <h2 className="text-xl md:text-2xl font-bold">Договоры аренды</h2>
-        <button onClick={() => { resetForm(); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Новый договор</button>
+        <div className="flex gap-2">
+          <select value={groupBy} onChange={e => setGroupBy(e.target.value as any)} className="border rounded-lg px-3 py-2 text-sm outline-none">
+            <option value="none">Без группировки</option>
+            <option value="owner">По собственнику</option>
+            <option value="property">По объекту</option>
+          </select>
+          <button onClick={() => { resetForm(); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Новый</button>
+        </div>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
+        <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6 max-h-[80vh] overflow-y-auto">
           <h3 className="text-lg font-semibold mb-4">{editingContract ? 'Редактировать' : 'Новый договор'}</h3>
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div><label className="block text-sm font-medium mb-1">Объект *</label><select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-              <div><label className="block text-sm font-medium mb-1">Собственник *</label><select value={form.ownerId || ''} onChange={e => { const o = owners.find(x => x.id === e.target.value); setForm({ ...form, ownerId: e.target.value, ownerPassport: o ? { fullName: o.fullName, series: o.passportSeries || '', number: o.passportNumber || '', issuedBy: o.passportIssuedBy || '', issueDate: o.passportDate || '', registrationAddress: o.registrationAddress || '' } : form.ownerPassport }); }} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{owners.map(o => <option key={o.id} value={o.id}>{o.fullName}</option>)}</select></div>
+              <div><label className="block text-sm font-medium mb-1">Объект *</label><select value={form.propertyId || ''} onChange={e => handlePropertySelect(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+              <div><label className="block text-sm font-medium mb-1">Собственник</label><input type="text" value={owners.find(o => o.id === form.ownerId)?.fullName || ''} readOnly className="w-full border rounded-lg px-3 py-2.5 bg-slate-50 outline-none" /></div>
             </div>
 
             <div className="border-t pt-4">
@@ -427,9 +546,8 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
             </div>
 
             <div className="border-t pt-4">
-              <h4 className="font-medium mb-2">Паспорт арендатора</h4>
+              <h4 className="font-medium mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4" />Паспорт арендатора</h4>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <div className="col-span-2"><label className="block text-xs font-medium mb-1">ФИО</label><input type="text" value={form.tenantPassport?.fullName || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, fullName: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
                 <div><label className="block text-xs font-medium mb-1">Серия</label><input type="text" value={form.tenantPassport?.series || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, series: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" maxLength={4} /></div>
                 <div><label className="block text-xs font-medium mb-1">Номер</label><input type="text" value={form.tenantPassport?.number || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, number: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" maxLength={6} /></div>
                 <div className="col-span-2"><label className="block text-xs font-medium mb-1">Кем выдан</label><input type="text" value={form.tenantPassport?.issuedBy || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, issuedBy: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
@@ -444,6 +562,21 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
               <div><label className="block text-sm font-medium mb-1">Дата окончания *</label><input type="date" value={form.endDate || ''} onChange={e => setForm({ ...form, endDate: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
               <div><label className="block text-sm font-medium mb-1">Аренда ₽/мес *</label><input type="number" value={form.rentAmount || ''} onChange={e => setForm({ ...form, rentAmount: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
               <div><label className="block text-sm font-medium mb-1">Залог ₽</label><input type="number" value={form.deposit || ''} onChange={e => setForm({ ...form, deposit: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            </div>
+
+            {/* ПДн */}
+            <div className="border-t pt-4">
+              <h4 className="font-medium mb-2 flex items-center gap-2"><Shield className="w-4 h-4 text-blue-600" />Согласие на обработку ПДн (152-ФЗ)</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-lg cursor-pointer">
+                  <input type="checkbox" checked={form.ownerPdnConsent || false} onChange={e => setForm({ ...form, ownerPdnConsent: e.target.checked, ownerPdnConsentDate: e.target.checked ? new Date().toISOString() : undefined })} className="w-5 h-5 rounded" />
+                  <span className="text-sm">Собственник согласен</span>
+                </label>
+                <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-lg cursor-pointer">
+                  <input type="checkbox" checked={form.tenantPdnConsent || false} onChange={e => setForm({ ...form, tenantPdnConsent: e.target.checked, tenantPdnConsentDate: e.target.checked ? new Date().toISOString() : undefined })} className="w-5 h-5 rounded" />
+                  <span className="text-sm">Арендатор согласен</span>
+                </label>
+              </div>
             </div>
 
             <div className="border-t pt-4">
@@ -470,44 +603,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         </div>
       )}
 
-      <div className="space-y-3">
-        {contracts.map(contract => {
-          const property = properties.find(p => p.id === contract.propertyId);
-          const tenant = tenants.find(t => t.id === contract.tenantId);
-          const owner = owners.find(o => o.id === contract.ownerId);
-          return (
-            <div key={contract.id} className="bg-white rounded-xl shadow p-4 md:p-5">
-              <div className="flex flex-col md:flex-row md:items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <h3 className="font-semibold truncate">{property?.name || 'Объект'}</h3>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[contract.status]}`}>{statusLabels[contract.status]}</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-sm text-slate-600">
-                    <div><span className="text-slate-400">Собств.:</span> {owner?.fullName || '—'}</div>
-                    <div><span className="text-slate-400">Аренд.:</span> {tenant?.name || '—'}</div>
-                    <div><span className="text-slate-400">Платёж:</span> <span className="font-semibold">{contract.rentAmount.toLocaleString()} ₽</span></div>
-                  </div>
-                  <div className="flex flex-wrap gap-3 mt-2 text-xs">
-                    {contract.tenantSignature && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="w-3 h-3" />Арендатор</span>}
-                    {contract.ownerSignature && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="w-3 h-3" />Собственник</span>}
-                    {!contract.tenantSignature && contract.status !== 'draft' && <span className="text-yellow-600">⏳ Арендатор</span>}
-                    {!contract.ownerSignature && contract.status !== 'draft' && <span className="text-yellow-600">⏳ Собственник</span>}
-                  </div>
-                </div>
-                <div className="flex gap-1 flex-shrink-0 flex-wrap">
-                  <button onClick={() => onView(contract)} className="p-2 text-slate-400 hover:text-blue-600" title="Просмотр"><Eye className="w-4 h-4" /></button>
-                  {contract.status === 'draft' && <button onClick={() => { setForm(contract); setEditingContract(contract); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать"><Edit2 className="w-4 h-4" /></button>}
-                  {contract.status === 'draft' && <button onClick={() => { setContracts(contracts.map(c => c.id === contract.id ? { ...c, status: 'pending_signatures' as const } : c)); setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: 'Подписать договор', description: 'Ожидает подписи', dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]); }} className="p-2 text-yellow-600 hover:bg-yellow-50" title="Отправить на подпись"><PenTool className="w-4 h-4" /></button>}
-                  {(contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'owner')} className="p-2 text-amber-600 hover:bg-amber-50" title="Подписать (собств.)"><PenTool className="w-4 h-4" /></button>}
-                  {(contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'tenant')} className="p-2 text-emerald-600 hover:bg-emerald-50" title="Подписать (аренд.)"><PenTool className="w-4 h-4 rotate-180" /></button>}
-                  {contract.status !== 'terminated' && <button onClick={() => { if (confirm('Расторгнуть?')) setContracts(contracts.map(c => c.id === contract.id ? { ...c, status: 'terminated' as const } : c)); }} className="p-2 text-slate-400 hover:text-red-600"><XCircle className="w-4 h-4" /></button>}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <div className="space-y-3">{renderContracts()}</div>
       {contracts.length === 0 && <div className="text-center py-12 text-slate-500"><FileText className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет договоров</p></div>}
     </div>
   );
@@ -544,8 +640,8 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium mb-1">Объект</label><select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'water_cold'} onChange={e => setForm({ ...form, type: e.target.value as MeterReading['type'], tariff: utilityRates[e.target.value as keyof UtilityRates] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="water_cold">Хол. вода</option><option value="water_hot">Гор. вода</option><option value="electricity">Электричество</option><option value="gas">Газ</option></select></div>
-            <div><label className="block text-sm font-medium mb-1">Пред. ({form.type ? meterTypeUnits[form.type] : ''})</label><input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Текущ. ({form.type ? meterTypeUnits[form.type] : ''})</label><input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Пред.</label><input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Текущ.</label><input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Тариф ₽</label><input type="number" step="0.01" value={form.tariff || ''} onChange={e => setForm({ ...form, tariff: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Итого</label><div className="border rounded-lg px-3 py-2.5 bg-slate-50 font-semibold text-blue-600">{(((form.currentValue || 0) - (form.previousValue || 0)) * (form.tariff || 0)).toLocaleString()} ₽</div></div>
           </div>
@@ -558,7 +654,6 @@ function MetersTab({ properties, meterReadings, setMeterReadings, utilityRates }
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-slate-500 border-b"><th className="pb-2 pr-3">Дата</th><th className="pb-2 pr-3">Тип</th><th className="pb-2 pr-3">Расход</th><th className="pb-2">Сумма</th></tr></thead><tbody>{readings.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(r => (<tr key={r.id} className="border-b border-slate-100"><td className="py-2 pr-3">{format(new Date(r.date), 'd MMM yyyy', { locale: ru })}</td><td className="py-2 pr-3">{meterTypeLabels[r.type]}</td><td className="py-2 pr-3">{(r.currentValue - r.previousValue).toFixed(2)} {meterTypeUnits[r.type]}</td><td className="py-2 font-semibold">{r.totalAmount.toLocaleString()} ₽</td></tr>))}</tbody></table></div>
         </div>
       ))}
-      {meterReadings.length === 0 && <div className="text-center py-12 text-slate-500"><Gauge className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет показаний</p></div>}
     </div>
   );
 }
@@ -568,8 +663,8 @@ function RemindersTab({ reminders, setReminders, properties }: { reminders: Remi
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active');
   const filtered = reminders.filter(r => { if (filter === 'active') return !r.isCompleted; if (filter === 'completed') return r.isCompleted; return true; }).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
   const toggle = (id: string) => setReminders(reminders.map(r => r.id === id ? { ...r, isCompleted: !r.isCompleted } : r));
-  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор', sign_contract: 'Подписание' };
-  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700', sign_contract: 'bg-purple-100 text-purple-700' };
+  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор', sign_contract: 'Подписание', pdn_consent: 'ПДн' };
+  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700', sign_contract: 'bg-purple-100 text-purple-700', pdn_consent: 'bg-indigo-100 text-indigo-700' };
 
   return (
     <div>
@@ -577,26 +672,21 @@ function RemindersTab({ reminders, setReminders, properties }: { reminders: Remi
       <div className="flex gap-2 mb-4">{[{ id: 'active', label: 'Активные' }, { id: 'completed', label: 'Выполненные' }, { id: 'all', label: 'Все' }].map(f => (<button key={f.id} onClick={() => setFilter(f.id as any)} className={`px-3 py-2 rounded-lg text-sm ${filter === f.id ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'}`}>{f.label}</button>))}</div>
       <div className="space-y-2">{filtered.map(r => {
         const daysUntil = differenceInDays(new Date(r.dueDate), new Date());
-        const isOverdue = daysUntil < 0 && !r.isCompleted;
         return (
-          <div key={r.id} className={`bg-white rounded-xl shadow p-3 md:p-4 flex items-center gap-3 ${isOverdue ? 'border-l-4 border-red-500' : r.isCompleted ? 'opacity-60' : ''}`}>
+          <div key={r.id} className={`bg-white rounded-xl shadow p-3 md:p-4 flex items-center gap-3 ${daysUntil < 0 && !r.isCompleted ? 'border-l-4 border-red-500' : r.isCompleted ? 'opacity-60' : ''}`}>
             <button onClick={() => toggle(r.id)} className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${r.isCompleted ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300'}`}>{r.isCompleted && <CheckCircle className="w-4 h-4" />}</button>
-            <div className="flex-1 min-w-0">
-              <p className={`font-medium text-sm ${r.isCompleted ? 'line-through text-slate-400' : ''}`}>{r.title}</p>
-              <div className="flex items-center gap-2 mt-1"><span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[r.type] || 'bg-slate-100 text-slate-600'}`}>{typeLabels[r.type] || r.type}</span><span className="text-xs text-slate-400 truncate">{properties.find(p => p.id === r.propertyId)?.name}</span></div>
-            </div>
-            <div className="text-right flex-shrink-0"><p className={`text-sm ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p>{!r.isCompleted && <p className={`text-xs ${isOverdue ? 'text-red-500' : 'text-slate-400'}`}>{isOverdue ? `-${Math.abs(daysUntil)}д` : daysUntil === 0 ? 'Сегодня' : `${daysUntil}д`}</p>}</div>
-            <button onClick={() => setReminders(reminders.filter(x => x.id !== r.id))} className="p-1 text-slate-400 hover:text-red-600 flex-shrink-0"><Trash2 className="w-4 h-4" /></button>
+            <div className="flex-1 min-w-0"><p className={`font-medium text-sm ${r.isCompleted ? 'line-through text-slate-400' : ''}`}>{r.title}</p><div className="flex items-center gap-2 mt-1"><span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[r.type] || 'bg-slate-100'}`}>{typeLabels[r.type] || r.type}</span></div></div>
+            <div className="text-right flex-shrink-0"><p className={`text-sm ${daysUntil < 0 ? 'text-red-600' : 'text-slate-600'}`}>{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p></div>
+            <button onClick={() => setReminders(reminders.filter(x => x.id !== r.id))} className="p-1 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
           </div>
         );
       })}</div>
-      {filtered.length === 0 && <div className="text-center py-12 text-slate-500"><Bell className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет напоминаний</p></div>}
     </div>
   );
 }
 
 // ============ USERS ============
-function UsersTab({ users, setUsers, tenants }: { users: User[]; setUsers: (u: User[]) => void; tenants: Tenant[]; }) {
+function UsersTab({ users, setUsers }: { users: User[]; setUsers: (u: User[]) => void; }) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<Partial<User>>({ login: '', password: '', role: 'tenant', name: '' });
   const handleSubmit = () => {
@@ -653,25 +743,28 @@ function OwnersTab({ owners, setOwners, users, setUsers }: { owners: Owner[]; se
           <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Сохранить</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
         </div>
       )}
-      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">ФИО</th><th className="px-4 py-3">Телефон</th><th className="px-4 py-3">ЛК</th><th className="px-4 py-3"></th></tr></thead><tbody>{owners.map(o => (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>))}</tbody></table></div>
+      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">ФИО</th><th className="px-4 py-3">Телефон</th><th className="px-4 py-3">Объектов</th><th className="px-4 py-3">ЛК</th><th className="px-4 py-3"></th></tr></thead><tbody>{owners.map(o => {
+        const propsCount = store.getProperties().filter(p => p.ownerId === o.id).length;
+        return (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3 text-sm">{propsCount}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>);
+      })}</tbody></table></div>
     </div>
   );
 }
 
-// ============ MANAGEMENT CONTRACTS ============
+// ============ MANAGEMENT CONTRACTS (ДУ) ============
 function ManagementContractsTab({ owners, properties, managementContracts, setManagementContracts }: {
   owners: Owner[]; properties: Property[]; managementContracts: ManagementContract[]; setManagementContracts: (c: ManagementContract[]) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<Partial<ManagementContract>>({ ownerId: '', propertyId: '', startDate: '', endDate: '', commissionPercent: 10, responsibilities: [] });
+  const [form, setForm] = useState<Partial<ManagementContract>>({ ownerId: '', propertyId: '', startDate: new Date().toISOString().split('T')[0], endDate: addMonths(new Date(), 11).toISOString().split('T')[0], commissionPercent: 10, responsibilities: [] });
   const handleSubmit = () => {
     if (!form.ownerId || !form.propertyId || !form.startDate || !form.endDate) return;
-    setManagementContracts([...managementContracts, { id: uuidv4(), ownerId: form.ownerId!, propertyId: form.propertyId!, startDate: form.startDate!, endDate: form.endDate!, commissionPercent: form.commissionPercent || 10, responsibilities: form.responsibilities || [], status: 'active', notes: '', createdAt: new Date().toISOString() }]);
-    setForm({ ownerId: '', propertyId: '', startDate: '', endDate: '', commissionPercent: 10, responsibilities: [] }); setShowForm(false);
+    setManagementContracts([...managementContracts, { id: uuidv4(), ownerId: form.ownerId!, propertyId: form.propertyId!, startDate: form.startDate!, endDate: form.endDate!, commissionPercent: form.commissionPercent || 10, fixedFee: form.fixedFee || 0, responsibilities: form.responsibilities || [], status: 'active', notes: '', createdAt: new Date().toISOString() }]);
+    setForm({ ownerId: '', propertyId: '', startDate: new Date().toISOString().split('T')[0], endDate: addMonths(new Date(), 11).toISOString().split('T')[0], commissionPercent: 10, responsibilities: [] }); setShowForm(false);
   };
   return (
     <div>
-      <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Договоры управления</h2><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Новый</button></div>
+      <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Договоры управления (ДУ)</h2><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Новый</button></div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -679,12 +772,24 @@ function ManagementContractsTab({ owners, properties, managementContracts, setMa
             <div><label className="block text-sm font-medium mb-1">Объект</label><select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             <div><label className="block text-sm font-medium mb-1">Начало</label><input type="date" value={form.startDate || ''} onChange={e => setForm({ ...form, startDate: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Окончание</label><input type="date" value={form.endDate || ''} onChange={e => setForm({ ...form, endDate: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Комиссия %</label><input type="number" value={form.commissionPercent || ''} onChange={e => setForm({ ...form, commissionPercent: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Комиссия % (индивид.)</label><input type="number" value={form.commissionPercent || ''} onChange={e => setForm({ ...form, commissionPercent: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Фикс. плата ₽/мес</label><input type="number" value={form.fixedFee || ''} onChange={e => setForm({ ...form, fixedFee: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
           <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Создать</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
         </div>
       )}
-      <div className="space-y-3">{managementContracts.map(c => (<div key={c.id} className="bg-white rounded-xl shadow p-4"><div className="flex items-center gap-3"><Briefcase className="w-5 h-5 text-amber-600" /><div className="flex-1"><p className="font-semibold">{properties.find(p => p.id === c.propertyId)?.name}</p><p className="text-sm text-slate-500">{owners.find(o => o.id === c.ownerId)?.fullName} • Комиссия {c.commissionPercent}%</p></div><span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Активный</span></div></div>))}</div>
+      <div className="space-y-3">{managementContracts.map(c => (
+        <div key={c.id} className="bg-white rounded-xl shadow p-4">
+          <div className="flex items-center gap-3">
+            <Briefcase className="w-5 h-5 text-amber-600" />
+            <div className="flex-1">
+              <p className="font-semibold">{properties.find(p => p.id === c.propertyId)?.name}</p>
+              <p className="text-sm text-slate-500">{owners.find(o => o.id === c.ownerId)?.fullName} • Комиссия <strong>{c.commissionPercent}%</strong> {c.fixedFee ? `+ ${c.fixedFee.toLocaleString()} ₽` : ''}</p>
+            </div>
+            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Активный</span>
+          </div>
+        </div>
+      ))}</div>
     </div>
   );
 }
@@ -722,41 +827,30 @@ function SettingsTab({ utilityRates, setUtilityRates }: { utilityRates: UtilityR
 }
 
 // ============ TENANT DASHBOARD ============
-function TenantDashboard({ currentUser, tenants, contracts, properties, meterReadings, reminders }: {
-  currentUser: User; tenants: Tenant[]; contracts: Contract[]; properties: Property[]; meterReadings: MeterReading[]; reminders: Reminder[];
+function TenantDashboard({ currentUser, tenants, contracts, properties, meterReadings }: {
+  currentUser: User; tenants: Tenant[]; contracts: Contract[]; properties: Property[]; meterReadings: MeterReading[];
 }) {
   const contract = contracts.find(c => c.tenantId === currentUser.tenantId && (c.status === 'signed' || c.status === 'pending_signatures'));
   const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
   const myReadings = meterReadings.filter(r => r.propertyId === contract?.propertyId);
-  const myReminders = reminders.filter(r => r.propertyId === contract?.propertyId && !r.isCompleted);
 
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-2">Добро пожаловать, {currentUser.name}!</h2>
-      <p className="text-slate-500 mb-6">Ваш личный кабинет</p>
+      <p className="text-slate-500 mb-6">Ваш личный кабинет арендатора</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Объект</p><p className="font-bold">{property?.name || '—'}</p><p className="text-xs text-slate-400">{property?.address}</p></div>
+        <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Объект</p><p className="font-bold">{property?.name || '—'}</p></div>
         <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Аренда/мес</p><p className="text-2xl font-bold">{contract?.rentAmount.toLocaleString() || 0} ₽</p></div>
         <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Ком. услуги</p><p className="text-2xl font-bold text-blue-600">{myReadings.reduce((s, r) => s + r.totalAmount, 0).toLocaleString()} ₽</p></div>
       </div>
-      {contract && (
-        <div className="bg-white rounded-xl shadow p-4 md:p-6">
-          <h3 className="font-semibold mb-3 flex items-center gap-2"><FileText className="w-5 h-5 text-blue-500" />Ваш договор</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-            <div><p className="text-slate-400">Период</p><p>{format(new Date(contract.startDate), 'd MMM yyyy', { locale: ru })} — {format(new Date(contract.endDate), 'd MMM yyyy', { locale: ru })}</p></div>
-            <div><p className="text-slate-400">Осталось</p><p>{differenceInDays(new Date(contract.endDate), new Date())} дн.</p></div>
-            <div><p className="text-slate-400">Статус</p><span className={`text-xs px-2 py-1 rounded-full ${contract.status === 'signed' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{contract.status === 'signed' ? 'Подписан' : 'Ожидает подписи'}</span></div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
 // ============ TENANT CONTRACT ============
-function TenantContractTab({ currentUser, contracts, properties, owners, onView, onSign }: {
+function TenantContractTab({ currentUser, contracts, properties, owners, onView, onSign, onRenew }: {
   currentUser: User; contracts: Contract[]; properties: Property[]; owners: Owner[];
-  onView: (c: Contract) => void; onSign: (c: Contract, role: 'tenant' | 'owner') => void;
+  onView: (c: Contract) => void; onSign: (c: Contract, role: 'tenant' | 'owner') => void; onRenew: (c: Contract, role: 'tenant' | 'owner') => void;
 }) {
   const contract = contracts.find(c => c.tenantId === currentUser.tenantId && (c.status === 'signed' || c.status === 'pending_signatures'));
   const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
@@ -786,6 +880,9 @@ function TenantContractTab({ currentUser, contracts, properties, owners, onView,
           <div className="flex flex-wrap gap-2 mt-4">
             <button onClick={() => onView(contract)} className="flex items-center gap-2 bg-slate-100 px-4 py-2.5 rounded-lg hover:bg-slate-200 text-sm"><Eye className="w-4 h-4" />Просмотр</button>
             {!contract.tenantSignature && (contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'tenant')} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-lg hover:bg-emerald-700 text-sm"><PenTool className="w-4 h-4" />Подписать</button>}
+            {contract.status === 'signed' && differenceInDays(new Date(contract.endDate), new Date()) <= 30 && !contract.renewalTenantConfirmed && (
+              <button onClick={() => onRenew(contract, 'tenant')} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 text-sm"><ChevronRight className="w-4 h-4" />Продлить</button>
+            )}
           </div>
         </div>
       </div>
@@ -822,8 +919,8 @@ function TenantMetersTab({ currentUser, contracts, properties, meterReadings, se
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'water_cold'} onChange={e => setForm({ ...form, type: e.target.value as MeterReading['type'], tariff: utilityRates[e.target.value as keyof UtilityRates] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="water_cold">Хол. вода</option><option value="water_hot">Гор. вода</option><option value="electricity">Электричество</option><option value="gas">Газ</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Тариф ₽</label><input type="number" step="0.01" value={form.tariff || ''} onChange={e => setForm({ ...form, tariff: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Пред. ({form.type ? meterTypeUnits[form.type] : ''})</label><input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Текущ. ({form.type ? meterTypeUnits[form.type] : ''})</label><input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Пред.</label><input type="number" value={form.previousValue || ''} onChange={e => setForm({ ...form, previousValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div><label className="block text-sm font-medium mb-1">Текущ.</label><input type="number" value={form.currentValue || ''} onChange={e => setForm({ ...form, currentValue: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
           <div className="mt-3 p-3 bg-blue-50 rounded-lg"><p className="text-sm">К оплате: <span className="font-bold text-blue-600">{(((form.currentValue || 0) - (form.previousValue || 0)) * (form.tariff || 0)).toLocaleString()} ₽</span></p></div>
           <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-emerald-600 text-white px-4 py-2.5 rounded-lg">Отправить</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
@@ -878,19 +975,19 @@ function TenantRemindersTab({ currentUser, contracts, reminders, setReminders }:
   const contract = contracts.find(c => c.tenantId === currentUser.tenantId && (c.status === 'signed' || c.status === 'pending_signatures'));
   const myReminders = reminders.filter(r => r.propertyId === contract?.propertyId);
   const toggle = (id: string) => setReminders(reminders.map(r => r.id === id ? { ...r, isCompleted: !r.isCompleted } : r));
-  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор', sign_contract: 'Подписание' };
-  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700', sign_contract: 'bg-purple-100 text-purple-700' };
+  const typeLabels: Record<string, string> = { meter_reading: 'Показания', payment: 'Оплата', contract_expiry: 'Договор', sign_contract: 'Подписание', pdn_consent: 'ПДн' };
+  const typeColors: Record<string, string> = { meter_reading: 'bg-blue-100 text-blue-700', payment: 'bg-green-100 text-green-700', contract_expiry: 'bg-orange-100 text-orange-700', sign_contract: 'bg-purple-100 text-purple-700', pdn_consent: 'bg-indigo-100 text-indigo-700' };
 
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-6">Напоминания</h2>
       <div className="space-y-2">{myReminders.sort((a, b) => { if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1; return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(); }).map(r => {
-        const daysUntil = differenceInDays(new Date(r.dueDate), new Date()); const isOverdue = daysUntil < 0 && !r.isCompleted;
+        const daysUntil = differenceInDays(new Date(r.dueDate), new Date());
         return (
-          <div key={r.id} className={`bg-white rounded-xl shadow p-3 flex items-center gap-3 ${isOverdue ? 'border-l-4 border-red-500' : r.isCompleted ? 'opacity-60' : ''}`}>
+          <div key={r.id} className={`bg-white rounded-xl shadow p-3 flex items-center gap-3 ${daysUntil < 0 && !r.isCompleted ? 'border-l-4 border-red-500' : r.isCompleted ? 'opacity-60' : ''}`}>
             <button onClick={() => toggle(r.id)} className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${r.isCompleted ? 'bg-green-500 border-green-500 text-white' : 'border-slate-300'}`}>{r.isCompleted && <CheckCircle className="w-4 h-4" />}</button>
             <div className="flex-1"><p className={`font-medium text-sm ${r.isCompleted ? 'line-through text-slate-400' : ''}`}>{r.title}</p><span className={`text-xs px-2 py-0.5 rounded-full ${typeColors[r.type] || 'bg-slate-100'}`}>{typeLabels[r.type] || r.type}</span></div>
-            <p className={`text-sm ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p>
+            <p className={`text-sm ${daysUntil < 0 ? 'text-red-600' : 'text-slate-600'}`}>{format(new Date(r.dueDate), 'd MMM', { locale: ru })}</p>
           </div>
         );
       })}</div>
@@ -903,13 +1000,15 @@ function TenantRemindersTab({ currentUser, contracts, reminders, setReminders }:
 function OwnerDashboard({ currentUser, owners, properties, contracts, managementContracts }: {
   currentUser: User; owners: Owner[]; properties: Property[]; contracts: Contract[]; managementContracts: ManagementContract[];
 }) {
-  const myProperties = properties.filter(p => managementContracts.find(c => c.propertyId === p.id && c.ownerId === currentUser.ownerId && c.status === 'active'));
+  const owner = owners.find(o => o.id === currentUser.ownerId);
+  const myProperties = properties.filter(p => p.ownerId === currentUser.ownerId);
   const myContracts = contracts.filter(c => myProperties.some(p => p.id === c.propertyId));
   const active = myContracts.filter(c => c.status === 'signed');
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-2">Мои объекты</h2>
-      <p className="text-slate-500 mb-6">{owners.find(o => o.id === currentUser.ownerId)?.fullName}</p>
+      <p className="text-slate-500 mb-1">{owner?.fullName}</p>
+      <p className="text-xs text-amber-600 mb-6 flex items-center gap-1"><Key className="w-3 h-3" />Роль: Собственник</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Объектов</p><p className="text-2xl font-bold">{myProperties.length}</p></div>
         <div className="bg-white rounded-xl shadow p-4"><p className="text-sm text-slate-500">Активных договоров</p><p className="text-2xl font-bold">{active.length}</p></div>
@@ -920,11 +1019,12 @@ function OwnerDashboard({ currentUser, owners, properties, contracts, management
 }
 
 // ============ OWNER CONTRACTS ============
-function OwnerContractsTab({ currentUser, contracts, properties, owners, tenants, onView, onSign }: {
+function OwnerContractsTab({ currentUser, contracts, properties, owners, tenants, onView, onSign, onRenew }: {
   currentUser: User; contracts: Contract[]; properties: Property[]; owners: Owner[]; tenants: Tenant[];
-  onView: (c: Contract) => void; onSign: (c: Contract, role: 'tenant' | 'owner') => void;
+  onView: (c: Contract) => void; onSign: (c: Contract, role: 'tenant' | 'owner') => void; onRenew: (c: Contract, role: 'tenant' | 'owner') => void;
 }) {
-  const myContracts = contracts.filter(c => c.ownerId === currentUser.ownerId);
+  const myProperties = properties.filter(p => p.ownerId === currentUser.ownerId);
+  const myContracts = contracts.filter(c => myProperties.some(p => p.id === c.propertyId));
   return (
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-6">Договоры аренды</h2>
@@ -941,9 +1041,10 @@ function OwnerContractsTab({ currentUser, contracts, properties, owners, tenants
                     {!c.ownerSignature && <span className="text-yellow-600">⏳ Ожидает подпись</span>}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   <button onClick={() => onView(c)} className="flex items-center gap-1 bg-slate-100 px-3 py-2 rounded-lg text-sm"><Eye className="w-4 h-4" />Просмотр</button>
                   {!c.ownerSignature && (c.status === 'pending_signatures' || c.status === 'signed') && <button onClick={() => onSign(c, 'owner')} className="flex items-center gap-1 bg-amber-600 text-white px-3 py-2 rounded-lg text-sm"><PenTool className="w-4 h-4" />Подписать</button>}
+                  {c.status === 'signed' && differenceInDays(new Date(c.endDate), new Date()) <= 30 && !c.renewalOwnerConfirmed && <button onClick={() => onRenew(c, 'owner')} className="flex items-center gap-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm"><ChevronRight className="w-4 h-4" />Продлить</button>}
                 </div>
               </div>
             </div>
@@ -961,7 +1062,7 @@ function OwnerManagementTab({ currentUser, managementContracts, properties }: { 
     <div>
       <h2 className="text-xl md:text-2xl font-bold mb-6">Договоры управления</h2>
       {my.length === 0 ? <div className="text-center py-12 text-slate-500"><Briefcase className="w-12 h-12 mx-auto mb-3 opacity-30" /><p>Нет договоров</p></div> : (
-        <div className="space-y-3">{my.map(c => (<div key={c.id} className="bg-white rounded-xl shadow p-4"><div className="flex items-center gap-3"><Briefcase className="w-5 h-5 text-amber-600" /><div><p className="font-semibold">{properties.find(p => p.id === c.propertyId)?.name}</p><p className="text-sm text-slate-500">Комиссия {c.commissionPercent}%</p></div></div></div>))}</div>
+        <div className="space-y-3">{my.map(c => (<div key={c.id} className="bg-white rounded-xl shadow p-4"><div className="flex items-center gap-3"><Briefcase className="w-5 h-5 text-amber-600" /><div><p className="font-semibold">{properties.find(p => p.id === c.propertyId)?.name}</p><p className="text-sm text-slate-500">Комиссия <strong>{c.commissionPercent}%</strong> {c.fixedFee ? `+ ${c.fixedFee.toLocaleString()} ₽` : ''}</p></div></div></div>))}</div>
       )}
     </div>
   );
@@ -990,13 +1091,11 @@ function OwnerPassportTab({ currentUser, owners, setOwners }: { currentUser: Use
             <input ref={fileRef} type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
           </div>
           <div className="flex-1 space-y-3">
-            <div><label className="block text-sm font-medium mb-1">ФИО</label>{editing ? <input type="text" value={form.fullName || ''} onChange={e => setForm({ ...form, fullName: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p className="font-medium">{owner.fullName}</p>}</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className="block text-sm font-medium mb-1">Серия</label>{editing ? <input type="text" value={form.passportSeries || ''} onChange={e => setForm({ ...form, passportSeries: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={4} /> : <p>{owner.passportSeries || '—'}</p>}</div>
-              <div><label className="block text-sm font-medium mb-1">Номер</label>{editing ? <input type="text" value={form.passportNumber || ''} onChange={e => setForm({ ...form, passportNumber: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={6} /> : <p>{owner.passportNumber || '—'}</p>}</div>
-            </div>
+            <div><label className="block text-sm font-medium mb-1">Серия</label>{editing ? <input type="text" value={form.passportSeries || ''} onChange={e => setForm({ ...form, passportSeries: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={4} /> : <p>{owner.passportSeries || '—'}</p>}</div>
+            <div><label className="block text-sm font-medium mb-1">Номер</label>{editing ? <input type="text" value={form.passportNumber || ''} onChange={e => setForm({ ...form, passportNumber: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={6} /> : <p>{owner.passportNumber || '—'}</p>}</div>
             <div><label className="block text-sm font-medium mb-1">Кем выдан</label>{editing ? <input type="text" value={form.passportIssuedBy || ''} onChange={e => setForm({ ...form, passportIssuedBy: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p className="text-sm">{owner.passportIssuedBy || '—'}</p>}</div>
             <div><label className="block text-sm font-medium mb-1">Дата выдачи</label>{editing ? <input type="date" value={form.passportDate || ''} onChange={e => setForm({ ...form, passportDate: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p>{owner.passportDate ? format(new Date(owner.passportDate), 'd MMMM yyyy', { locale: ru }) : '—'}</p>}</div>
+            <div><label className="block text-sm font-medium mb-1">Адрес регистрации</label>{editing ? <input type="text" value={form.registrationAddress || ''} onChange={e => setForm({ ...form, registrationAddress: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p className="text-sm">{owner.registrationAddress || '—'}</p>}</div>
           </div>
         </div>
         {editing && <div className="flex gap-2 mt-4"><button onClick={handleSave} className="bg-amber-600 text-white px-4 py-2.5 rounded-lg">Сохранить</button><button onClick={() => { setForm(owner); setEditing(false); }} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>}
@@ -1009,7 +1108,7 @@ function OwnerPassportTab({ currentUser, owners, setOwners }: { currentUser: Use
 function OwnerRemindersTab({ currentUser, properties, reminders, managementContracts }: {
   currentUser: User; properties: Property[]; reminders: Reminder[]; managementContracts: ManagementContract[];
 }) {
-  const myProps = properties.filter(p => managementContracts.find(c => c.propertyId === p.id && c.ownerId === currentUser.ownerId && c.status === 'active'));
+  const myProps = properties.filter(p => p.ownerId === currentUser.ownerId);
   const my = reminders.filter(r => myProps.some(p => p.id === r.propertyId) && !r.isCompleted);
   return (
     <div>
@@ -1040,6 +1139,8 @@ export default function App() {
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [ocrForContract, setOcrForContract] = useState<{ contractId: string; role: 'tenant' | 'owner' } | null>(null);
+  const [handoverForContract, setHandoverForContract] = useState<Contract | null>(null);
+  const [renewalConfirm, setRenewalConfirm] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const isMobile = useIsMobile();
 
   useEffect(() => {
@@ -1074,6 +1175,7 @@ export default function App() {
   const handleLogout = () => { setCurrentUserState(null); store.setCurrentUser(null); };
 
   const handleSign = (contract: Contract, role: 'tenant' | 'owner') => setSigningContract({ contract, role });
+  const handleRenew = (contract: Contract, role: 'tenant' | 'owner') => setRenewalConfirm({ contract, role });
 
   const handleSignatureSave = (signature: string) => {
     if (!signingContract) return;
@@ -1094,6 +1196,30 @@ export default function App() {
     setSigningContract(null);
   };
 
+  const handleRenewalConfirm = () => {
+    if (!renewalConfirm) return;
+    const { contract, role } = renewalConfirm;
+    const updated = { ...contract };
+    if (role === 'tenant') updated.renewalTenantConfirmed = true;
+    else updated.renewalOwnerConfirmed = true;
+    
+    // Если обе стороны подтвердили — продлеваем
+    if (updated.renewalTenantConfirmed && updated.renewalOwnerConfirmed) {
+      const newEnd = addMonths(new Date(contract.endDate), 11);
+      const renewed: Contract = {
+        ...contract, id: uuidv4(), startDate: contract.endDate, endDate: newEnd.toISOString().split('T')[0],
+        status: 'signed', tenantSignature: undefined, ownerSignature: undefined,
+        tenantSignedAt: undefined, ownerSignedAt: undefined, signedAt: new Date().toISOString(),
+        renewalTenantConfirmed: false, renewalOwnerConfirmed: false, createdAt: new Date().toISOString(),
+      };
+      setContracts([...contracts.map(c => c.id === contract.id ? { ...c, status: 'terminated' as const } : c), renewed]);
+    } else {
+      setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: `Продление: ${role === 'tenant' ? 'арендатор' : 'собственник'} подтвердил`, description: 'Ожидает подтверждение второй стороны', dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
+    }
+    setRenewalConfirm(null);
+  };
+
   const handleOCRSave = (data: any) => {
     if (!ocrForContract) return;
     const contract = contracts.find(c => c.id === ocrForContract.contractId);
@@ -1106,27 +1232,52 @@ export default function App() {
     setOcrForContract(null);
   };
 
+  const handleHandoverSave = (act: HandoverAct) => {
+    if (!handoverForContract) return;
+    setContracts(contracts.map(c => c.id === handoverForContract.id ? { ...c, handoverAct: act } : c));
+    setHandoverForContract(null);
+  };
+
   if (!currentUser) return <LoginPage onLogin={handleLogin} />;
+
+  const sidebarColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+  const activeColor = currentUser.role === 'admin' ? 'bg-blue-600' : currentUser.role === 'owner' ? 'bg-amber-600' : 'bg-emerald-600';
+  const headerColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+
+  const menu = currentUser.role === 'admin' ? adminMenu :
+    currentUser.role === 'owner' ? [
+      { id: 'owner-dashboard', label: 'Мои объекты', icon: Home },
+      { id: 'owner-contracts', label: 'Договоры', icon: FileText },
+      { id: 'owner-management', label: 'ДУ', icon: Briefcase },
+      { id: 'owner-passport', label: 'Паспорт', icon: CreditCard },
+      { id: 'owner-reminders', label: 'Напоминания', icon: Bell },
+    ] : [
+      { id: 'tenant-dashboard', label: 'Кабинет', icon: Home },
+      { id: 'tenant-contract', label: 'Договор', icon: FileText },
+      { id: 'tenant-meters', label: 'Показания', icon: Gauge },
+      { id: 'tenant-bills', label: 'Начисления', icon: TrendingUp },
+      { id: 'tenant-reminders', label: 'Напоминания', icon: Bell },
+    ];
 
   const renderContent = () => {
     if (currentUser.role === 'admin') {
       switch (activeTab) {
-        case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} meterReadings={meterReadings} />;
-        case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} tenants={tenants} contracts={contracts} />;
-        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} />;
+        case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
+        case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} />;
         case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
         case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'templates': return <TemplatesTab />;
         case 'meters': return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
         case 'reminders': return <RemindersTab reminders={reminders} setReminders={setReminders} properties={properties} />;
-        case 'users': return <UsersTab users={users} setUsers={setUsers} tenants={tenants} />;
+        case 'users': return <UsersTab users={users} setUsers={setUsers} />;
         case 'settings': return <SettingsTab utilityRates={utilityRates} setUtilityRates={setUtilityRates} />;
         default: return null;
       }
     } else if (currentUser.role === 'owner') {
       switch (activeTab) {
         case 'owner-dashboard': return <OwnerDashboard currentUser={currentUser} owners={owners} properties={properties} contracts={contracts} managementContracts={managementContracts} />;
-        case 'owner-contracts': return <OwnerContractsTab currentUser={currentUser} contracts={contracts} properties={properties} owners={owners} tenants={tenants} onView={setViewingContract} onSign={handleSign} />;
+        case 'owner-contracts': return <OwnerContractsTab currentUser={currentUser} contracts={contracts} properties={properties} owners={owners} tenants={tenants} onView={setViewingContract} onSign={handleSign} onRenew={handleRenew} />;
         case 'owner-management': return <OwnerManagementTab currentUser={currentUser} managementContracts={managementContracts} properties={properties} />;
         case 'owner-passport': return <OwnerPassportTab currentUser={currentUser} owners={owners} setOwners={setOwners} />;
         case 'owner-reminders': return <OwnerRemindersTab currentUser={currentUser} properties={properties} reminders={reminders} managementContracts={managementContracts} />;
@@ -1134,8 +1285,8 @@ export default function App() {
       }
     } else {
       switch (activeTab) {
-        case 'tenant-dashboard': return <TenantDashboard currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} reminders={reminders} />;
-        case 'tenant-contract': return <TenantContractTab currentUser={currentUser} contracts={contracts} properties={properties} owners={owners} onView={setViewingContract} onSign={handleSign} />;
+        case 'tenant-dashboard': return <TenantDashboard currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} />;
+        case 'tenant-contract': return <TenantContractTab currentUser={currentUser} contracts={contracts} properties={properties} owners={owners} onView={setViewingContract} onSign={handleSign} onRenew={handleRenew} />;
         case 'tenant-meters': return <TenantMetersTab currentUser={currentUser} contracts={contracts} properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
         case 'tenant-bills': return <TenantBillsTab currentUser={currentUser} contracts={contracts} meterReadings={meterReadings} />;
         case 'tenant-reminders': return <TenantRemindersTab currentUser={currentUser} contracts={contracts} reminders={reminders} setReminders={setReminders} />;
@@ -1144,19 +1295,14 @@ export default function App() {
     }
   };
 
-  const Sidebar = currentUser.role === 'admin' ? AdminSidebar : currentUser.role === 'owner' ? OwnerSidebar : TenantSidebar;
-  const headerColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
-
   return (
     <div className="flex min-h-screen bg-slate-100">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} isMobile={isMobile} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} isMobile={isMobile} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} menuItems={menu} color={sidebarColor} activeColor={activeColor} />
       <div className="flex-1 flex flex-col min-w-0">
         {isMobile && (
           <header className={`${headerColor} text-white p-4 flex items-center gap-3 sticky top-0 z-30`}>
             <button onClick={() => setSidebarOpen(true)} className="p-2 hover:bg-white/10 rounded-lg"><Menu className="w-6 h-6" /></button>
-            <h1 className="font-semibold text-sm truncate">
-              {currentUser.role === 'admin' ? 'Админ-панель' : currentUser.role === 'owner' ? 'Кабинет собственника' : 'Мой дом'}
-            </h1>
+            <h1 className="font-semibold text-sm truncate">{menu.find(m => m.id === activeTab)?.label || 'Панель'}</h1>
           </header>
         )}
         <main className="flex-1 p-4 md:p-6 overflow-auto">{renderContent()}</main>
@@ -1165,6 +1311,8 @@ export default function App() {
       {signingContract && <SignaturePad title={`Подпись: ${signingContract.role === 'tenant' ? 'Арендатор' : 'Собственник'}`} subtitle={properties.find(p => p.id === signingContract.contract.propertyId)?.name || ''} onSave={handleSignatureSave} onCancel={() => setSigningContract(null)} />}
       {viewingContract && <ContractView contract={viewingContract} property={properties.find(p => p.id === viewingContract.propertyId)} tenant={tenants.find(t => t.id === viewingContract.tenantId)} owner={owners.find(o => o.id === viewingContract.ownerId)} onClose={() => setViewingContract(null)} />}
       {ocrForContract && <PassportOCR onRecognize={handleOCRSave} onCancel={() => setOcrForContract(null)} />}
+      {handoverForContract && <HandoverActModal contract={handoverForContract} property={properties.find(p => p.id === handoverForContract.id)} onSave={handleHandoverSave} onClose={() => setHandoverForContract(null)} />}
+      {renewalConfirm && <RenewalConfirmModal contract={renewalConfirm.contract} property={properties.find(p => p.id === renewalConfirm.contract.propertyId)} role={renewalConfirm.role} onConfirm={handleRenewalConfirm} onCancel={() => setRenewalConfirm(null)} />}
     </div>
   );
 }

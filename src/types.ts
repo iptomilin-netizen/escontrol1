@@ -5,6 +5,7 @@ export interface Property {
   type: 'apartment' | 'house' | 'commercial' | 'room';
   area: number;
   rooms: number;
+  ownerId: string; // привязка к собственнику
   notes: string;
   createdAt: string;
 }
@@ -14,14 +15,16 @@ export interface Tenant {
   name: string;
   phone: string;
   email: string;
-  userId?: string; // связь с пользователем
+  userId?: string;
+  pdnConsent?: boolean; // согласие на обработку ПДн
+  pdnConsentDate?: string;
 }
 
 export interface Contract {
   id: string;
   propertyId: string;
   tenantId: string;
-  ownerId: string; // ID собственника
+  ownerId: string;
   startDate: string;
   endDate: string;
   rentAmount: number;
@@ -30,21 +33,8 @@ export interface Contract {
   notes: string;
   createdAt: string;
   
-  // Паспортные данные арендатора
+  // Паспортные данные
   tenantPassport?: {
-    fullName: string;
-    series: string;
-    number: string;
-    issuedBy: string;
-    issueDate: string;
-    registrationAddress: string;
-    birthDate?: string;
-    photo?: string; // base64 фото паспорта
-  };
-  
-  // Паспортные данные собственника
-  ownerPassport?: {
-    fullName: string;
     series: string;
     number: string;
     issuedBy: string;
@@ -54,17 +44,59 @@ export interface Contract {
     photo?: string;
   };
   
-  // Условия договора (редактируемые)
+  ownerPassport?: {
+    series: string;
+    number: string;
+    issuedBy: string;
+    issueDate: string;
+    registrationAddress: string;
+    birthDate?: string;
+    photo?: string;
+  };
+  
+  // Согласие на обработку ПДн
+  tenantPdnConsent?: boolean;
+  tenantPdnConsentDate?: string;
+  ownerPdnConsent?: boolean;
+  ownerPdnConsentDate?: string;
+  
+  // Условия договора
   contractTerms?: string[];
   
   // Подписи
-  tenantSignature?: string; // base64 подписи арендатора
-  ownerSignature?: string; // base64 подписи собственника
+  tenantSignature?: string;
+  ownerSignature?: string;
   tenantSignedAt?: string;
   ownerSignedAt?: string;
-  signedAt?: string; // дата когда обе стороны подписали
+  signedAt?: string;
   
-  templateId?: string; // ID использованного шаблона
+  // Продление
+  renewalTenantConfirmed?: boolean;
+  renewalOwnerConfirmed?: boolean;
+  
+  // Акт приема-передачи
+  handoverAct?: HandoverAct;
+  
+  templateId?: string;
+}
+
+export interface HandoverAct {
+  id: string;
+  contractId: string;
+  date: string;
+  items: HandoverItem[];
+  notes: string;
+  tenantSignature?: string;
+  ownerSignature?: string;
+  createdAt: string;
+}
+
+export interface HandoverItem {
+  id: string;
+  name: string;
+  category: 'furniture' | 'appliances' | 'other';
+  checked: boolean;
+  condition?: string; // комментарий о состоянии
 }
 
 export interface MeterReading {
@@ -80,7 +112,7 @@ export interface MeterReading {
 
 export interface Reminder {
   id: string;
-  type: 'meter_reading' | 'payment' | 'contract_expiry' | 'sign_contract';
+  type: 'meter_reading' | 'payment' | 'contract_expiry' | 'sign_contract' | 'pdn_consent';
   propertyId: string;
   contractId?: string;
   title: string;
@@ -88,7 +120,7 @@ export interface Reminder {
   dueDate: string;
   isCompleted: boolean;
   createdAt: string;
-  targetUserId?: string; // для кого уведомление
+  targetUserId?: string;
 }
 
 export interface UtilityRates {
@@ -103,8 +135,8 @@ export interface User {
   login: string;
   password: string;
   role: 'admin' | 'tenant' | 'owner';
-  tenantId?: string; // для арендаторов — связь с Tenant
-  ownerId?: string; // для собственников — связь с Owner
+  tenantId?: string;
+  ownerId?: string;
   name: string;
   createdAt: string;
 }
@@ -118,9 +150,11 @@ export interface Owner {
   passportNumber?: string;
   passportIssuedBy?: string;
   passportDate?: string;
-  passportPhoto?: string; // base64 или URL
+  passportPhoto?: string;
   registrationAddress?: string;
   userId?: string;
+  pdnConsent?: boolean;
+  pdnConsentDate?: string;
   createdAt: string;
 }
 
@@ -130,9 +164,9 @@ export interface ManagementContract {
   propertyId: string;
   startDate: string;
   endDate: string;
-  commissionPercent: number; // процент комиссии управляющего
-  fixedFee?: number; // фиксированная плата за управление
-  responsibilities: string[]; // обязанности управляющего
+  commissionPercent: number; // индивидуально для объекта
+  fixedFee?: number;
+  responsibilities: string[];
   status: 'active' | 'expired' | 'terminated';
   notes: string;
   createdAt: string;
@@ -142,17 +176,7 @@ export interface ContractTemplate {
   id: string;
   name: string;
   propertyType: 'apartment' | 'house' | 'commercial' | 'room';
-  clauses: string[]; // пункты договора
-  specialConditions: string[]; // специальные условия
+  clauses: string[];
+  specialConditions: string[];
   createdAt: string;
-}
-
-export interface PassportData {
-  series: string;
-  number: string;
-  fullName: string;
-  birthDate: string;
-  issuedBy: string;
-  issueDate: string;
-  registrationAddress: string;
 }
