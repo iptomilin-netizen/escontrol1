@@ -14,6 +14,7 @@ import { ru } from 'date-fns/locale';
 import SignaturePad from './SignaturePad';
 import PassportOCR from './PassportOCR';
 import ContractView from './ContractView';
+import InputMask from './InputMask';
 import { useIsMobile } from './hooks';
 
 // ============ PDN CONSENT MODAL ============
@@ -289,16 +290,75 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
 }
 
 // ============ PROPERTIES ============
-function PropertiesTab({ properties, setProperties, owners }: { properties: Property[]; setProperties: (p: Property[]) => void; owners: Owner[]; }) {
+function PropertiesTab({ properties, setProperties, owners, setOwners, users, setUsers }: { properties: Property[]; setProperties: (p: Property[]) => void; owners: Owner[]; setOwners: (o: Owner[]) => void; users: User[]; setUsers: (u: User[]) => void; }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Property | null>(null);
   const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' });
+  const [showCreateOwner, setShowCreateOwner] = useState(false);
+  const [newOwnerForm, setNewOwnerForm] = useState<Partial<Owner>>({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' });
+  const [createOwnerLogin, setCreateOwnerLogin] = useState(false);
+  const [ownerLogin, setOwnerLogin] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
   const typeLabels: Record<string, string> = { apartment: 'Квартира', house: 'Дом', commercial: 'Коммерция', room: 'Комната' };
+
+  // Автосохранение черновика
+  useEffect(() => {
+    if (showForm && !editing) {
+      const draft = localStorage.getItem('draft_property');
+      if (draft) {
+        try {
+          const parsed = JSON.parse(draft);
+          setForm(parsed);
+        } catch (e) {}
+      }
+    }
+  }, [showForm, editing]);
+
+  useEffect(() => {
+    if (showForm && !editing) {
+      localStorage.setItem('draft_property', JSON.stringify(form));
+    }
+  }, [form, showForm, editing]);
+
+  const handleCreateOwner = () => {
+    if (!newOwnerForm.fullName) return;
+    let userId: string | undefined;
+    if (createOwnerLogin && ownerLogin && ownerPassword) {
+      userId = uuidv4();
+      setUsers([...users, { id: userId, login: ownerLogin, password: ownerPassword, role: 'owner', name: newOwnerForm.fullName!, createdAt: new Date().toISOString() }]);
+    }
+    const newOwner: Owner = {
+      id: uuidv4(),
+      fullName: newOwnerForm.fullName!,
+      phone: newOwnerForm.phone || '',
+      email: newOwnerForm.email || '',
+      passportSeries: newOwnerForm.passportSeries,
+      passportNumber: newOwnerForm.passportNumber,
+      passportIssuedBy: newOwnerForm.passportIssuedBy,
+      passportDate: newOwnerForm.passportDate,
+      registrationAddress: newOwnerForm.registrationAddress,
+      userId,
+      createdAt: new Date().toISOString()
+    };
+    setOwners([...owners, newOwner]);
+    if (userId) {
+      setUsers(users.map(u => u.id === userId ? { ...u, ownerId: newOwner.id } : u));
+    }
+    setForm({ ...form, ownerId: newOwner.id });
+    setShowCreateOwner(false);
+    setNewOwnerForm({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' });
+    setCreateOwnerLogin(false);
+    setOwnerLogin('');
+    setOwnerPassword('');
+  };
 
   const handleSubmit = () => {
     if (!form.name || !form.address || !form.ownerId) return;
     if (editing) { setProperties(properties.map(p => p.id === editing.id ? { ...p, ...form } as Property : p)); }
-    else { setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, notes: '', createdAt: new Date().toISOString() }]); }
+    else { 
+      setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, notes: '', createdAt: new Date().toISOString() }]);
+      localStorage.removeItem('draft_property');
+    }
     setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(false); setEditing(null);
   };
 
@@ -314,13 +374,52 @@ function PropertiesTab({ properties, setProperties, owners }: { properties: Prop
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Название *</label><input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Адрес *</label><input type="text" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Собственник *</label><select value={form.ownerId || ''} onChange={e => setForm({ ...form, ownerId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{owners.map(o => <option key={o.id} value={o.id}>{o.fullName}</option>)}</select></div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Собственник *</label>
+              <select value={form.ownerId || ''} onChange={e => setForm({ ...form, ownerId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none">
+                <option value="">Выберите</option>
+                {owners.map(o => <option key={o.id} value={o.id}>{o.fullName}</option>)}
+              </select>
+              {owners.length === 0 && (
+                <p className="text-xs text-orange-600 mt-1">Нет собственников. Создайте нового.</p>
+              )}
+              <button onClick={() => setShowCreateOwner(true)} className="text-sm text-blue-600 mt-1 hover:underline">+ Создать нового собственника</button>
+            </div>
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="apartment">Квартира</option><option value="house">Дом</option><option value="commercial">Коммерция</option><option value="room">Комната</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Площадь (м²)</label><input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Комнат</label><input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
+
+          {/* Форма создания собственника */}
+          {showCreateOwner && (
+            <div className="mt-4 p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
+              <h4 className="font-medium mb-3 text-blue-900">Новый собственник</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={newOwnerForm.fullName || ''} onChange={e => setNewOwnerForm({ ...newOwnerForm, fullName: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" placeholder="Иванов Иван Иванович" /></div>
+                <div><label className="block text-sm font-medium mb-1">Телефон</label><InputMask mask="phone" value={newOwnerForm.phone || ''} onChange={v => setNewOwnerForm({ ...newOwnerForm, phone: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div><label className="block text-sm font-medium mb-1">Email</label><input type="email" value={newOwnerForm.email || ''} onChange={e => setNewOwnerForm({ ...newOwnerForm, email: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div><label className="block text-sm font-medium mb-1">Серия паспорта</label><InputMask mask="passport-series" value={newOwnerForm.passportSeries || ''} onChange={v => setNewOwnerForm({ ...newOwnerForm, passportSeries: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div><label className="block text-sm font-medium mb-1">Номер паспорта</label><InputMask mask="passport-number" value={newOwnerForm.passportNumber || ''} onChange={v => setNewOwnerForm({ ...newOwnerForm, passportNumber: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Кем выдан</label><input type="text" value={newOwnerForm.passportIssuedBy || ''} onChange={e => setNewOwnerForm({ ...newOwnerForm, passportIssuedBy: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div><label className="block text-sm font-medium mb-1">Дата выдачи</label><input type="date" value={newOwnerForm.passportDate || ''} onChange={e => setNewOwnerForm({ ...newOwnerForm, passportDate: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                <div><label className="block text-sm font-medium mb-1">Адрес регистрации</label><input type="text" value={newOwnerForm.registrationAddress || ''} onChange={e => setNewOwnerForm({ ...newOwnerForm, registrationAddress: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+              </div>
+              <label className="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" checked={createOwnerLogin} onChange={e => setCreateOwnerLogin(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать логин для ЛК</span></label>
+              {createOwnerLogin && (
+                <div className="grid grid-cols-2 gap-3 mt-2">
+                  <div><input type="text" value={ownerLogin} onChange={e => setOwnerLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Логин" /></div>
+                  <div><input type="text" value={ownerPassword} onChange={e => setOwnerPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Пароль" /></div>
+                </div>
+              )}
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => setShowCreateOwner(false)} className="bg-slate-200 px-3 py-2 rounded-lg text-sm">Отмена</button>
+                <button onClick={handleCreateOwner} className="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-blue-700">Создать собственника</button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col-reverse md:flex-row gap-2 mt-4">
-            <button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button>
+            <button onClick={() => { setShowForm(false); localStorage.removeItem('draft_property'); }} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button>
             <button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700">Сохранить</button>
           </div>
         </div>
@@ -379,6 +478,25 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   const [groupBy, setGroupBy] = useState<'none' | 'owner' | 'property'>('none');
   const templates = store.getContractTemplates();
 
+  // Автосохранение черновика
+  useEffect(() => {
+    if (showForm && !editingContract) {
+      const draft = localStorage.getItem('draft_contract');
+      if (draft) {
+        try {
+          const parsed = JSON.parse(draft);
+          setForm(parsed);
+        } catch (e) {}
+      }
+    }
+  }, [showForm, editingContract]);
+
+  useEffect(() => {
+    if (showForm && !editingContract) {
+      localStorage.setItem('draft_contract', JSON.stringify(form));
+    }
+  }, [form, showForm, editingContract]);
+
   // При выборе объекта подставляем собственника
   const handlePropertySelect = (propertyId: string) => {
     const prop = properties.find(p => p.id === propertyId);
@@ -425,6 +543,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         createdAt: new Date().toISOString(),
       };
       setContracts([...contracts, nc]);
+      localStorage.removeItem('draft_contract');
     }
     resetForm();
   };
@@ -537,8 +656,8 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div><label className="block text-sm font-medium mb-1">Существующий</label><select value={form.tenantId || ''} onChange={e => setForm({ ...form, tenantId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">— Новый —</option>{tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
                 {!form.tenantId && (<>
-                  <div><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={newTenantName} onChange={e => setNewTenantName(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-                  <div><label className="block text-sm font-medium mb-1">Телефон</label><input type="text" value={newTenantPhone} onChange={e => setNewTenantPhone(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                  <div><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={newTenantName} onChange={e => setNewTenantName(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" placeholder="Иванов Иван Иванович" /></div>
+                  <div><label className="block text-sm font-medium mb-1">Телефон</label><InputMask mask="phone" value={newTenantPhone} onChange={setNewTenantPhone} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
                   <div><label className="block text-sm font-medium mb-1">Логин ЛК</label><input type="text" value={newTenantLogin} onChange={e => setNewTenantLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
                   <div><label className="block text-sm font-medium mb-1">Пароль ЛК</label><input type="text" value={newTenantPassword} onChange={e => setNewTenantPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
                 </>)}
@@ -548,8 +667,8 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
             <div className="border-t pt-4">
               <h4 className="font-medium mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4" />Паспорт арендатора</h4>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <div><label className="block text-xs font-medium mb-1">Серия</label><input type="text" value={form.tenantPassport?.series || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, series: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" maxLength={4} /></div>
-                <div><label className="block text-xs font-medium mb-1">Номер</label><input type="text" value={form.tenantPassport?.number || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, number: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" maxLength={6} /></div>
+                <div><label className="block text-xs font-medium mb-1">Серия</label><InputMask mask="passport-series" value={form.tenantPassport?.series || ''} onChange={(v: string) => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, series: v } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
+                <div><label className="block text-xs font-medium mb-1">Номер</label><InputMask mask="passport-number" value={form.tenantPassport?.number || ''} onChange={(v: string) => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, number: v } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
                 <div className="col-span-2"><label className="block text-xs font-medium mb-1">Кем выдан</label><input type="text" value={form.tenantPassport?.issuedBy || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, issuedBy: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
                 <div><label className="block text-xs font-medium mb-1">Дата выдачи</label><input type="date" value={form.tenantPassport?.issueDate || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, issueDate: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
                 <div><label className="block text-xs font-medium mb-1">Адрес рег.</label><input type="text" value={form.tenantPassport?.registrationAddress || ''} onChange={e => setForm({ ...form, tenantPassport: { ...form.tenantPassport!, registrationAddress: e.target.value } })} className="w-full border rounded-lg px-2 py-2 text-sm outline-none" /></div>
@@ -714,38 +833,133 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (u: User[]) =>
 }
 
 // ============ OWNERS ============
-function OwnersTab({ owners, setOwners, users, setUsers }: { owners: Owner[]; setOwners: (o: Owner[]) => void; users: User[]; setUsers: (u: User[]) => void; }) {
+function OwnersTab({ owners, setOwners, users, setUsers, properties, managementContracts, setManagementContracts }: { owners: Owner[]; setOwners: (o: Owner[]) => void; users: User[]; setUsers: (u: User[]) => void; properties: Property[]; managementContracts: ManagementContract[]; setManagementContracts: (c: ManagementContract[]) => void; }) {
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<Partial<Owner>>({ fullName: '', phone: '', email: '' });
+  const [editing, setEditing] = useState<Owner | null>(null);
+  const [form, setForm] = useState<Partial<Owner>>({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' });
   const [createLogin, setCreateLogin] = useState(false);
   const [login, setLogin] = useState(''); const [password, setPassword] = useState('');
+  const [createManagement, setCreateManagement] = useState(false);
+  const [managementPropertyId, setManagementPropertyId] = useState('');
+  const [managementCommission, setManagementCommission] = useState(10);
+
+  // Автосохранение черновика
+  useEffect(() => {
+    if (showForm && !editing) {
+      const draft = localStorage.getItem('draft_owner');
+      if (draft) {
+        try {
+          const parsed = JSON.parse(draft);
+          setForm(parsed);
+        } catch (e) {}
+      }
+    }
+  }, [showForm, editing]);
+
+  useEffect(() => {
+    if (showForm && !editing) {
+      localStorage.setItem('draft_owner', JSON.stringify(form));
+    }
+  }, [form, showForm, editing]);
+
   const handleSubmit = () => {
     if (!form.fullName) return;
     let userId: string | undefined;
-    if (createLogin && login && password) { userId = uuidv4(); setUsers([...users, { id: userId, login, password, role: 'owner', name: form.fullName!, createdAt: new Date().toISOString() }]); }
-    const newOwner: Owner = { id: uuidv4(), fullName: form.fullName!, phone: form.phone || '', email: form.email || '', userId, createdAt: new Date().toISOString() };
-    setOwners([...owners, newOwner]);
-    if (userId) setUsers(users.map(u => u.id === userId ? { ...u, ownerId: newOwner.id } : u));
-    setForm({ fullName: '', phone: '', email: '' }); setShowForm(false); setCreateLogin(false); setLogin(''); setPassword('');
+    if (editing) {
+      setOwners(owners.map(o => o.id === editing.id ? { ...o, ...form } as Owner : o));
+    } else {
+      if (createLogin && login && password) { userId = uuidv4(); setUsers([...users, { id: userId, login, password, role: 'owner', name: form.fullName!, createdAt: new Date().toISOString() }]); }
+      const newOwner: Owner = { 
+        id: uuidv4(), 
+        fullName: form.fullName!, 
+        phone: form.phone || '', 
+        email: form.email || '', 
+        passportSeries: form.passportSeries,
+        passportNumber: form.passportNumber,
+        passportIssuedBy: form.passportIssuedBy,
+        passportDate: form.passportDate,
+        registrationAddress: form.registrationAddress,
+        userId, 
+        createdAt: new Date().toISOString() 
+      };
+      setOwners([...owners, newOwner]);
+      if (userId) setUsers(users.map(u => u.id === userId ? { ...u, ownerId: newOwner.id } : u));
+      
+      // Создание договора управления
+      if (createManagement && managementPropertyId) {
+        const newManagement: ManagementContract = {
+          id: uuidv4(),
+          ownerId: newOwner.id,
+          propertyId: managementPropertyId,
+          startDate: new Date().toISOString().split('T')[0],
+          endDate: addMonths(new Date(), 11).toISOString().split('T')[0],
+          commissionPercent: managementCommission,
+          responsibilities: [],
+          status: 'active',
+          notes: '',
+          createdAt: new Date().toISOString()
+        };
+        setManagementContracts([...managementContracts, newManagement]);
+      }
+      localStorage.removeItem('draft_owner');
+    }
+    setForm({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' }); 
+    setShowForm(false); 
+    setEditing(null);
+    setCreateLogin(false); 
+    setLogin(''); 
+    setPassword('');
+    setCreateManagement(false);
+    setManagementPropertyId('');
+    setManagementCommission(10);
   };
   return (
     <div>
       <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Собственники</h2><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button></div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
+          <h3 className="text-lg font-semibold mb-4">{editing ? 'Редактировать собственника' : 'Новый собственник'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={form.fullName || ''} onChange={e => setForm({ ...form, fullName: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Телефон</label><input type="text" value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={form.fullName || ''} onChange={e => setForm({ ...form, fullName: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" placeholder="Иванов Иван Иванович" /></div>
+            <div><label className="block text-sm font-medium mb-1">Телефон</label><InputMask mask="phone" value={form.phone || ''} onChange={(v: string) => setForm({ ...form, phone: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Email</label><input type="email" value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
-          <label className="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" checked={createLogin} onChange={e => setCreateLogin(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать логин</span></label>
-          {createLogin && <div className="grid grid-cols-2 gap-3 mt-2"><div><input type="text" value={login} onChange={e => setLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Логин" /></div><div><input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Пароль" /></div></div>}
-          <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Сохранить</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
+          
+          <div className="border-t mt-4 pt-4">
+            <h4 className="font-medium mb-3 flex items-center gap-2"><CreditCard className="w-4 h-4" />Паспортные данные</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div><label className="block text-sm font-medium mb-1">Серия паспорта</label><InputMask mask="passport-series" value={form.passportSeries || ''} onChange={(v: string) => setForm({ ...form, passportSeries: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+              <div><label className="block text-sm font-medium mb-1">Номер паспорта</label><InputMask mask="passport-number" value={form.passportNumber || ''} onChange={(v: string) => setForm({ ...form, passportNumber: v })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1">Кем выдан</label><input type="text" value={form.passportIssuedBy || ''} onChange={e => setForm({ ...form, passportIssuedBy: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+              <div><label className="block text-sm font-medium mb-1">Дата выдачи</label><input type="date" value={form.passportDate || ''} onChange={e => setForm({ ...form, passportDate: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+              <div><label className="block text-sm font-medium mb-1">Адрес регистрации</label><input type="text" value={form.registrationAddress || ''} onChange={e => setForm({ ...form, registrationAddress: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+            </div>
+          </div>
+
+          {!editing && (
+            <>
+              <label className="flex items-center gap-2 mt-4 cursor-pointer"><input type="checkbox" checked={createLogin} onChange={e => setCreateLogin(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать логин для ЛК</span></label>
+              {createLogin && <div className="grid grid-cols-2 gap-3 mt-2"><div><input type="text" value={login} onChange={e => setLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Логин" /></div><div><input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Пароль" /></div></div>}
+
+              <label className="flex items-center gap-2 mt-4 cursor-pointer"><input type="checkbox" checked={createManagement} onChange={e => setCreateManagement(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать договор управления</span></label>
+              {createManagement && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 p-3 bg-amber-50 rounded-lg">
+                  <div><label className="block text-sm font-medium mb-1">Объект</label><select value={managementPropertyId} onChange={e => setManagementPropertyId(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите объект</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+                  <div><label className="block text-sm font-medium mb-1">Комиссия %</label><input type="number" value={managementCommission} onChange={e => setManagementCommission(Number(e.target.value))} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="flex gap-2 mt-4">
+            <button onClick={() => { setShowForm(false); localStorage.removeItem('draft_owner'); }} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button>
+            <button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700">{editing ? 'Сохранить' : 'Создать'}</button>
+          </div>
         </div>
       )}
       <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">ФИО</th><th className="px-4 py-3">Телефон</th><th className="px-4 py-3">Объектов</th><th className="px-4 py-3">ЛК</th><th className="px-4 py-3"></th></tr></thead><tbody>{owners.map(o => {
         const propsCount = store.getProperties().filter(p => p.ownerId === o.id).length;
-        return (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3 text-sm">{propsCount}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>);
+        return (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3 text-sm">{propsCount}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><div className="flex gap-1"><button onClick={() => { setForm(o); setEditing(o); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></div></td></tr>);
       })}</tbody></table></div>
     </div>
   );
@@ -756,17 +970,25 @@ function ManagementContractsTab({ owners, properties, managementContracts, setMa
   owners: Owner[]; properties: Property[]; managementContracts: ManagementContract[]; setManagementContracts: (c: ManagementContract[]) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<ManagementContract | null>(null);
   const [form, setForm] = useState<Partial<ManagementContract>>({ ownerId: '', propertyId: '', startDate: new Date().toISOString().split('T')[0], endDate: addMonths(new Date(), 11).toISOString().split('T')[0], commissionPercent: 10, responsibilities: [] });
   const handleSubmit = () => {
     if (!form.ownerId || !form.propertyId || !form.startDate || !form.endDate) return;
-    setManagementContracts([...managementContracts, { id: uuidv4(), ownerId: form.ownerId!, propertyId: form.propertyId!, startDate: form.startDate!, endDate: form.endDate!, commissionPercent: form.commissionPercent || 10, fixedFee: form.fixedFee || 0, responsibilities: form.responsibilities || [], status: 'active', notes: '', createdAt: new Date().toISOString() }]);
-    setForm({ ownerId: '', propertyId: '', startDate: new Date().toISOString().split('T')[0], endDate: addMonths(new Date(), 11).toISOString().split('T')[0], commissionPercent: 10, responsibilities: [] }); setShowForm(false);
+    if (editing) {
+      setManagementContracts(managementContracts.map(c => c.id === editing.id ? { ...c, ...form } as ManagementContract : c));
+    } else {
+      setManagementContracts([...managementContracts, { id: uuidv4(), ownerId: form.ownerId!, propertyId: form.propertyId!, startDate: form.startDate!, endDate: form.endDate!, commissionPercent: form.commissionPercent || 10, fixedFee: form.fixedFee || 0, responsibilities: form.responsibilities || [], status: 'active', notes: '', createdAt: new Date().toISOString() }]);
+    }
+    setForm({ ownerId: '', propertyId: '', startDate: new Date().toISOString().split('T')[0], endDate: addMonths(new Date(), 11).toISOString().split('T')[0], commissionPercent: 10, responsibilities: [] }); 
+    setShowForm(false); 
+    setEditing(null);
   };
   return (
     <div>
       <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Договоры управления (ДУ)</h2><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Новый</button></div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
+          <h3 className="text-lg font-semibold mb-4">{editing ? 'Редактировать договор управления' : 'Новый договор управления'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium mb-1">Собственник</label><select value={form.ownerId || ''} onChange={e => setForm({ ...form, ownerId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{owners.map(o => <option key={o.id} value={o.id}>{o.fullName}</option>)}</select></div>
             <div><label className="block text-sm font-medium mb-1">Объект</label><select value={form.propertyId || ''} onChange={e => setForm({ ...form, propertyId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">Выберите</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -775,7 +997,7 @@ function ManagementContractsTab({ owners, properties, managementContracts, setMa
             <div><label className="block text-sm font-medium mb-1">Комиссия % (индивид.)</label><input type="number" value={form.commissionPercent || ''} onChange={e => setForm({ ...form, commissionPercent: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Фикс. плата ₽/мес</label><input type="number" value={form.fixedFee || ''} onChange={e => setForm({ ...form, fixedFee: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
-          <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Создать</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
+          <div className="flex gap-2 mt-4"><button onClick={() => { setShowForm(false); setEditing(null); }} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">{editing ? 'Сохранить' : 'Создать'}</button></div>
         </div>
       )}
       <div className="space-y-3">{managementContracts.map(c => (
@@ -787,6 +1009,10 @@ function ManagementContractsTab({ owners, properties, managementContracts, setMa
               <p className="text-sm text-slate-500">{owners.find(o => o.id === c.ownerId)?.fullName} • Комиссия <strong>{c.commissionPercent}%</strong> {c.fixedFee ? `+ ${c.fixedFee.toLocaleString()} ₽` : ''}</p>
             </div>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Активный</span>
+            <div className="flex gap-1">
+              <button onClick={() => { setForm(c); setEditing(c); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button>
+              <button onClick={() => { if (confirm('Удалить?')) setManagementContracts(managementContracts.filter(x => x.id !== c.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+            </div>
           </div>
         </div>
       ))}</div>
@@ -1091,8 +1317,8 @@ function OwnerPassportTab({ currentUser, owners, setOwners }: { currentUser: Use
             <input ref={fileRef} type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
           </div>
           <div className="flex-1 space-y-3">
-            <div><label className="block text-sm font-medium mb-1">Серия</label>{editing ? <input type="text" value={form.passportSeries || ''} onChange={e => setForm({ ...form, passportSeries: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={4} /> : <p>{owner.passportSeries || '—'}</p>}</div>
-            <div><label className="block text-sm font-medium mb-1">Номер</label>{editing ? <input type="text" value={form.passportNumber || ''} onChange={e => setForm({ ...form, passportNumber: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" maxLength={6} /> : <p>{owner.passportNumber || '—'}</p>}</div>
+            <div><label className="block text-sm font-medium mb-1">Серия</label>{editing ? <InputMask mask="passport-series" value={form.passportSeries || ''} onChange={(v: string) => setForm({ ...form, passportSeries: v })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p>{owner.passportSeries || '—'}</p>}</div>
+            <div><label className="block text-sm font-medium mb-1">Номер</label>{editing ? <InputMask mask="passport-number" value={form.passportNumber || ''} onChange={(v: string) => setForm({ ...form, passportNumber: v })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p>{owner.passportNumber || '—'}</p>}</div>
             <div><label className="block text-sm font-medium mb-1">Кем выдан</label>{editing ? <input type="text" value={form.passportIssuedBy || ''} onChange={e => setForm({ ...form, passportIssuedBy: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p className="text-sm">{owner.passportIssuedBy || '—'}</p>}</div>
             <div><label className="block text-sm font-medium mb-1">Дата выдачи</label>{editing ? <input type="date" value={form.passportDate || ''} onChange={e => setForm({ ...form, passportDate: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p>{owner.passportDate ? format(new Date(owner.passportDate), 'd MMMM yyyy', { locale: ru }) : '—'}</p>}</div>
             <div><label className="block text-sm font-medium mb-1">Адрес регистрации</label>{editing ? <input type="text" value={form.registrationAddress || ''} onChange={e => setForm({ ...form, registrationAddress: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none" /> : <p className="text-sm">{owner.registrationAddress || '—'}</p>}</div>
@@ -1263,9 +1489,9 @@ export default function App() {
     if (currentUser.role === 'admin') {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
-        case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} />;
+        case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
         case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} />;
-        case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
+        case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'templates': return <TemplatesTab />;
         case 'meters': return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
