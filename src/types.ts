@@ -63,8 +63,57 @@ export interface User {
   id: string;
   login: string;
   password: string;
-  role: 'admin' | 'tenant';
+  role: 'admin' | 'tenant' | 'owner';
   tenantId?: string; // для арендаторов — связь с Tenant
+  ownerId?: string; // для собственников — связь с Owner
   name: string;
   createdAt: string;
+}
+
+export interface Owner {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  passportSeries?: string;
+  passportNumber?: string;
+  passportIssuedBy?: string;
+  passportDate?: string;
+  passportPhoto?: string; // base64 или URL
+  registrationAddress?: string;
+  userId?: string;
+  createdAt: string;
+}
+
+export interface ManagementContract {
+  id: string;
+  ownerId: string;
+  propertyId: string;
+  startDate: string;
+  endDate: string;
+  commissionPercent: number; // процент комиссии управляющего
+  fixedFee?: number; // фиксированная плата за управление
+  responsibilities: string[]; // обязанности управляющего
+  status: 'active' | 'expired' | 'terminated';
+  notes: string;
+  createdAt: string;
+}
+
+export interface ContractTemplate {
+  id: string;
+  name: string;
+  propertyType: 'apartment' | 'house' | 'commercial' | 'room';
+  clauses: string[]; // пункты договора
+  specialConditions: string[]; // специальные условия
+  createdAt: string;
+}
+
+export interface PassportData {
+  series: string;
+  number: string;
+  fullName: string;
+  birthDate: string;
+  issuedBy: string;
+  issueDate: string;
+  registrationAddress: string;
 }
