@@ -7,13 +7,14 @@ import {
   CheckCircle, XCircle, Home, TrendingUp, AlertTriangle,
   Calendar, Phone, ChevronRight, Save, X, Droplets, Zap, Flame,
   LogOut, User as UserIcon, Users, Shield, Eye, EyeOff, Lock,
-  Camera, Upload, CreditCard, FileCheck, Briefcase, Key, Menu, PenTool, ClipboardList, Group
+  Camera, Upload, CreditCard, FileCheck, Briefcase, Key, Menu, PenTool, ClipboardList, Group, Printer, Download
 } from 'lucide-react';
 import { format, differenceInDays, isAfter, addMonths } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import SignaturePad from './SignaturePad';
 import PassportOCR from './PassportOCR';
 import ContractView from './ContractView';
+import ContractPrint from './ContractPrint';
 import InputMask from './InputMask';
 import { useIsMobile } from './hooks';
 
@@ -449,7 +450,7 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
 
 // ============ CONTRACTS (новая логика) ============
 function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders,
-  onSign, onView, onOCR, onHandover }: {
+  onSign, onView, onOCR, onHandover, onPrint }: {
   properties: Property[]; tenants: Tenant[]; contracts: Contract[];
   setContracts: (c: Contract[]) => void; setTenants: (t: Tenant[]) => void;
   owners: Owner[]; users: User[]; setUsers: (u: User[]) => void;
@@ -458,6 +459,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   onView: (c: Contract) => void;
   onOCR: (contractId: string, role: 'tenant' | 'owner') => void;
   onHandover: (c: Contract) => void;
+  onPrint: (c: Contract) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
@@ -616,6 +618,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
           </div>
           <div className="flex gap-1 flex-shrink-0 flex-wrap">
             <button onClick={() => onView(contract)} className="p-2 text-slate-400 hover:text-blue-600" title="Просмотр"><Eye className="w-4 h-4" /></button>
+            <button onClick={() => onPrint(contract)} className="p-2 text-slate-400 hover:text-purple-600" title="Печать/Скачать"><Printer className="w-4 h-4" /></button>
             {contract.status === 'draft' && <button onClick={() => { setForm(contract); setEditingContract(contract); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать"><Edit2 className="w-4 h-4" /></button>}
             {contract.status === 'draft' && <button onClick={() => sendToSign(contract)} className="p-2 text-yellow-600 hover:bg-yellow-50" title="Отправить на подпись"><PenTool className="w-4 h-4" /></button>}
             {contract.status === 'signed' && !contract.handoverAct && <button onClick={() => onHandover(contract)} className="p-2 text-blue-600 hover:bg-blue-50" title="Акт приема-передачи"><ClipboardList className="w-4 h-4" /></button>}
@@ -1364,6 +1367,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
+  const [printingContract, setPrintingContract] = useState<Contract | null>(null);
   const [ocrForContract, setOcrForContract] = useState<{ contractId: string; role: 'tenant' | 'owner' } | null>(null);
   const [handoverForContract, setHandoverForContract] = useState<Contract | null>(null);
   const [renewalConfirm, setRenewalConfirm] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
@@ -1490,7 +1494,7 @@ export default function App() {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
-        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
         case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'templates': return <TemplatesTab />;
@@ -1536,6 +1540,7 @@ export default function App() {
 
       {signingContract && <SignaturePad title={`Подпись: ${signingContract.role === 'tenant' ? 'Арендатор' : 'Собственник'}`} subtitle={properties.find(p => p.id === signingContract.contract.propertyId)?.name || ''} onSave={handleSignatureSave} onCancel={() => setSigningContract(null)} />}
       {viewingContract && <ContractView contract={viewingContract} property={properties.find(p => p.id === viewingContract.propertyId)} tenant={tenants.find(t => t.id === viewingContract.tenantId)} owner={owners.find(o => o.id === viewingContract.ownerId)} onClose={() => setViewingContract(null)} />}
+      {printingContract && <ContractPrint contract={printingContract} property={properties.find(p => p.id === printingContract.propertyId)} tenant={tenants.find(t => t.id === printingContract.tenantId)} owner={owners.find(o => o.id === printingContract.ownerId)} onClose={() => setPrintingContract(null)} />}
       {ocrForContract && <PassportOCR onRecognize={handleOCRSave} onCancel={() => setOcrForContract(null)} />}
       {handoverForContract && <HandoverActModal contract={handoverForContract} property={properties.find(p => p.id === handoverForContract.id)} onSave={handleHandoverSave} onClose={() => setHandoverForContract(null)} />}
       {renewalConfirm && <RenewalConfirmModal contract={renewalConfirm.contract} property={properties.find(p => p.id === renewalConfirm.contract.propertyId)} role={renewalConfirm.role} onConfirm={handleRenewalConfirm} onCancel={() => setRenewalConfirm(null)} />}
