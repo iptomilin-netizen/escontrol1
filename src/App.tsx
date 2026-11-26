@@ -7,10 +7,12 @@ import {
   CheckCircle, XCircle, Home, TrendingUp, AlertTriangle,
   Calendar, Phone, Mail, ChevronRight, Save, X, Droplets, Zap, Flame,
   LogOut, User as UserIcon, Users, Shield, Eye, EyeOff, Lock,
-  Camera, Upload, CreditCard, FileCheck, Briefcase, Key
+  Camera, Upload, CreditCard, FileCheck, Briefcase, Key, Menu
 } from 'lucide-react';
 import { format, differenceInDays, isAfter } from 'date-fns';
 import { ru } from 'date-fns/locale';
+import SignaturePad from './SignaturePad';
+import { useIsMobile } from './hooks';
 
 // ============ LOGIN PAGE ============
 function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
@@ -33,13 +35,13 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-800 via-blue-900 to-slate-900 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Building2 className="w-8 h-8 text-blue-600" />
+      <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8 w-full max-w-md">
+        <div className="text-center mb-6 md:mb-8">
+          <div className="w-14 h-14 md:w-16 md:h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-7 h-7 md:w-8 md:h-8 text-blue-600" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-800">Управление недвижимостью</h1>
-          <p className="text-slate-500 mt-1">Войдите в систему</p>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800">Управление недвижимостью</h1>
+          <p className="text-slate-500 mt-1 text-sm md:text-base">Войдите в систему</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -107,11 +109,14 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
 }
 
 // ============ ADMIN SIDEBAR ============
-function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
+function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   currentUser: User;
   onLogout: () => void;
+  isMobile: boolean;
+  isOpen: boolean;
+  onClose: () => void;
 }) {
   const menuItems = [
     { id: 'dashboard', label: 'Обзор', icon: Home },
@@ -126,20 +131,30 @@ function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
     { id: 'settings', label: 'Тарифы', icon: TrendingUp },
   ];
 
-  return (
-    <aside className="w-64 bg-slate-800 text-white min-h-screen p-4 flex flex-col">
+  const handleTabClick = (tab: string) => {
+    setActiveTab(tab);
+    if (isMobile) onClose();
+  };
+
+  const sidebarContent = (
+    <>
       <div className="flex items-center gap-2 mb-8 px-2">
         <Building2 className="w-8 h-8 text-blue-400" />
         <div>
           <h1 className="text-lg font-bold">Управление</h1>
           <p className="text-xs text-slate-400">Панель администратора</p>
         </div>
+        {isMobile && (
+          <button onClick={onClose} className="ml-auto p-2 hover:bg-slate-700 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
-      <nav className="flex-1">
+      <nav className="flex-1 overflow-y-auto">
         {menuItems.map(item => (
           <button
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => handleTabClick(item.id)}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition-colors ${
               activeTab === item.id
                 ? 'bg-blue-600 text-white'
@@ -169,16 +184,37 @@ function AdminSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
           <span>Выйти</span>
         </button>
       </div>
+    </>
+  );
+
+  if (isMobile) {
+    if (!isOpen) return null;
+    return (
+      <>
+        <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+        <aside className="fixed left-0 top-0 bottom-0 w-64 bg-slate-800 text-white p-4 flex flex-col z-50">
+          {sidebarContent}
+        </aside>
+      </>
+    );
+  }
+
+  return (
+    <aside className="w-64 bg-slate-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">
+      {sidebarContent}
     </aside>
   );
 }
 
 // ============ TENANT SIDEBAR ============
-function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
+function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   currentUser: User;
   onLogout: () => void;
+  isMobile: boolean;
+  isOpen: boolean;
+  onClose: () => void;
 }) {
   const menuItems = [
     { id: 'tenant-dashboard', label: 'Мой кабинет', icon: Home },
@@ -188,20 +224,30 @@ function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
     { id: 'tenant-reminders', label: 'Напоминания', icon: Bell },
   ];
 
-  return (
-    <aside className="w-64 bg-emerald-800 text-white min-h-screen p-4 flex flex-col">
+  const handleTabClick = (tab: string) => {
+    setActiveTab(tab);
+    if (isMobile) onClose();
+  };
+
+  const sidebarContent = (
+    <>
       <div className="flex items-center gap-2 mb-8 px-2">
         <Home className="w-8 h-8 text-emerald-300" />
         <div>
           <h1 className="text-lg font-bold">Мой дом</h1>
           <p className="text-xs text-emerald-300">Личный кабинет</p>
         </div>
+        {isMobile && (
+          <button onClick={onClose} className="ml-auto p-2 hover:bg-emerald-700 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
-      <nav className="flex-1">
+      <nav className="flex-1 overflow-y-auto">
         {menuItems.map(item => (
           <button
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => handleTabClick(item.id)}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition-colors ${
               activeTab === item.id
                 ? 'bg-emerald-600 text-white'
@@ -231,16 +277,37 @@ function TenantSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
           <span>Выйти</span>
         </button>
       </div>
+    </>
+  );
+
+  if (isMobile) {
+    if (!isOpen) return null;
+    return (
+      <>
+        <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+        <aside className="fixed left-0 top-0 bottom-0 w-64 bg-emerald-800 text-white p-4 flex flex-col z-50">
+          {sidebarContent}
+        </aside>
+      </>
+    );
+  }
+
+  return (
+    <aside className="w-64 bg-emerald-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">
+      {sidebarContent}
     </aside>
   );
 }
 
 // ============ OWNER SIDEBAR ============
-function OwnerSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
+function OwnerSidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isOpen, onClose }: {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   currentUser: User;
   onLogout: () => void;
+  isMobile: boolean;
+  isOpen: boolean;
+  onClose: () => void;
 }) {
   const menuItems = [
     { id: 'owner-dashboard', label: 'Мои объекты', icon: Home },
@@ -250,20 +317,30 @@ function OwnerSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
     { id: 'owner-reminders', label: 'Напоминания', icon: Bell },
   ];
 
-  return (
-    <aside className="w-64 bg-amber-800 text-white min-h-screen p-4 flex flex-col">
+  const handleTabClick = (tab: string) => {
+    setActiveTab(tab);
+    if (isMobile) onClose();
+  };
+
+  const sidebarContent = (
+    <>
       <div className="flex items-center gap-2 mb-8 px-2">
         <Key className="w-8 h-8 text-amber-300" />
         <div>
           <h1 className="text-lg font-bold">Собственник</h1>
           <p className="text-xs text-amber-300">Личный кабинет</p>
         </div>
+        {isMobile && (
+          <button onClick={onClose} className="ml-auto p-2 hover:bg-amber-700 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
-      <nav className="flex-1">
+      <nav className="flex-1 overflow-y-auto">
         {menuItems.map(item => (
           <button
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => handleTabClick(item.id)}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg mb-1 transition-colors ${
               activeTab === item.id
                 ? 'bg-amber-600 text-white'
@@ -293,6 +370,24 @@ function OwnerSidebar({ activeTab, setActiveTab, currentUser, onLogout }: {
           <span>Выйти</span>
         </button>
       </div>
+    </>
+  );
+
+  if (isMobile) {
+    if (!isOpen) return null;
+    return (
+      <>
+        <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+        <aside className="fixed left-0 top-0 bottom-0 w-64 bg-amber-800 text-white p-4 flex flex-col z-50">
+          {sidebarContent}
+        </aside>
+      </>
+    );
+  }
+
+  return (
+    <aside className="w-64 bg-amber-800 text-white min-h-screen p-4 flex flex-col flex-shrink-0">
+      {sidebarContent}
     </aside>
   );
 }
@@ -319,16 +414,16 @@ function Dashboard({ properties, contracts, reminders, meterReadings }: {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-6">Обзор</h2>
+      <h2 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">Обзор</h2>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
         <StatCard icon={Building2} label="Объектов" value={properties.length} color="blue" />
         <StatCard icon={FileText} label="Активных договоров" value={activeContracts.length} color="green" />
         <StatCard icon={TrendingUp} label="Доход/мес" value={`${totalRent.toLocaleString()} ₽`} color="purple" />
         <StatCard icon={AlertTriangle} label="Истекают скоро" value={expiringContracts.length} color="orange" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
         <div className="bg-white rounded-xl shadow p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <Bell className="w-5 h-5 text-orange-500" />
@@ -396,14 +491,14 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
   };
 
   return (
-    <div className="bg-white rounded-xl shadow p-5">
-      <div className="flex items-center gap-3">
-        <div className={`p-3 rounded-lg ${colors[color]}`}>
-          <Icon className="w-6 h-6" />
+    <div className="bg-white rounded-xl shadow p-3 md:p-5">
+      <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+        <div className={`p-2 md:p-3 rounded-lg ${colors[color]} self-start`}>
+          <Icon className="w-5 h-5 md:w-6 md:h-6" />
         </div>
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="text-2xl font-bold">{value}</p>
+        <div className="min-w-0">
+          <p className="text-xs md:text-sm text-slate-500 truncate">{label}</p>
+          <p className="text-lg md:text-2xl font-bold truncate">{value}</p>
         </div>
       </div>
     </div>
@@ -463,32 +558,32 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold">Объекты недвижимости</h2>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+        <h2 className="text-xl md:text-2xl font-bold">Объекты недвижимости</h2>
         <button onClick={() => { resetForm(); setShowForm(true); }}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+          className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 transition">
           <Plus className="w-4 h-4" /> Добавить объект
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-xl shadow p-6 mb-6">
+        <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
           <h3 className="text-lg font-semibold mb-4">{editingProperty ? 'Редактировать' : 'Новый объект'}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+            <div className="md:col-span-2">
               <label className="block text-sm font-medium mb-1">Название *</label>
               <input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Например: Квартира на Ленина 45" />
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Например: Квартира на Ленина 45" />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="block text-sm font-medium mb-1">Адрес *</label>
               <input type="text" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Город, улица, дом" />
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Город, улица, дом" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Тип</label>
               <select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="apartment">Квартира</option>
                 <option value="house">Дом</option>
                 <option value="commercial">Коммерция</option>
@@ -498,25 +593,25 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
             <div>
               <label className="block text-sm font-medium mb-1">Площадь (м²)</label>
               <input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Комнат</label>
               <input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Заметки</label>
               <input type="text" value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })}
-                className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+                className="w-full border rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none" />
             </div>
           </div>
-          <div className="flex gap-2 mt-4">
-            <button onClick={handleSubmit} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-              <Save className="w-4 h-4" /> Сохранить
-            </button>
-            <button onClick={resetForm} className="flex items-center gap-2 bg-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300">
+          <div className="flex flex-col-reverse md:flex-row gap-2 mt-4">
+            <button onClick={resetForm} className="flex items-center justify-center gap-2 bg-slate-200 text-slate-700 px-4 py-2.5 rounded-lg hover:bg-slate-300">
               <X className="w-4 h-4" /> Отмена
+            </button>
+            <button onClick={handleSubmit} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700">
+              <Save className="w-4 h-4" /> Сохранить
             </button>
           </div>
         </div>
@@ -560,7 +655,7 @@ function PropertiesTab({ properties, setProperties, tenants, contracts }: {
 }
 
 // ============ CONTRACTS (Admin) ============
-function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, users, setUsers }: {
+function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, users, setUsers, onSignContract }: {
   properties: Property[];
   tenants: Tenant[];
   contracts: Contract[];
@@ -568,6 +663,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   setTenants: (t: Tenant[]) => void;
   users: User[];
   setUsers: (u: User[]) => void;
+  onSignContract?: (contract: Contract) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingContract, setEditingContract] = useState<Contract | null>(null);
@@ -799,10 +895,26 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
                       <AlertTriangle className="w-4 h-4" /> Истекает через {daysLeft} дн.
                     </div>
                   )}
+                  {contract.tenantSignature && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <span className="text-xs text-green-700">Подписан</span>
+                      {contract.signedAt && (
+                        <span className="text-xs text-slate-400">
+                          {format(new Date(contract.signedAt), 'd MMM yyyy', { locale: ru })}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="flex gap-1">
                   {contract.status === 'active' && (
                     <>
+                      {!contract.tenantSignature && onSignContract && (
+                        <button onClick={() => onSignContract(contract)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Подписать">
+                          <FileCheck className="w-4 h-4" />
+                        </button>
+                      )}
                       <button onClick={() => handleRenew(contract)} className="p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Продлить">
                         <ChevronRight className="w-4 h-4" />
                       </button>
@@ -1476,11 +1588,12 @@ function TenantDashboard({ currentUser, tenants, contracts, properties, meterRea
 }
 
 // ============ TENANT CONTRACT ============
-function TenantContractTab({ currentUser, tenants, contracts, properties }: {
+function TenantContractTab({ currentUser, tenants, contracts, properties, onSignContract }: {
   currentUser: User;
   tenants: Tenant[];
   contracts: Contract[];
   properties: Property[];
+  onSignContract?: (contract: Contract) => void;
 }) {
   const contract = contracts.find(c => c.tenantId === currentUser.tenantId && c.status === 'active');
   const property = contract ? properties.find(p => p.id === contract.propertyId) : null;
@@ -1544,6 +1657,35 @@ function TenantContractTab({ currentUser, tenants, contracts, properties }: {
             <p className="text-sm">{contract.notes}</p>
           </div>
         )}
+
+        {/* Подпись */}
+        <div className="mt-6 border-t pt-6">
+          <h4 className="font-medium mb-3">Подпись договора</h4>
+          {contract.tenantSignature ? (
+            <div className="flex items-center gap-4">
+              <div className="border rounded-lg p-2 bg-green-50">
+                <img src={contract.tenantSignature} alt="Подпись" className="h-16" />
+              </div>
+              <div>
+                <p className="text-sm text-green-700 font-medium flex items-center gap-1">
+                  <CheckCircle className="w-4 h-4" /> Договор подписан
+                </p>
+                {contract.signedAt && (
+                  <p className="text-xs text-slate-400">
+                    {format(new Date(contract.signedAt), 'd MMMM yyyy в HH:mm', { locale: ru })}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => onSignContract?.(contract)}
+              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+            >
+              <FileCheck className="w-4 h-4" /> Подписать договор
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -2784,6 +2926,9 @@ export default function App() {
   const [owners, setOwnersState] = useState<Owner[]>([]);
   const [managementContracts, setManagementContractsState] = useState<ManagementContract[]>([]);
   const [contractTemplates, setContractTemplatesState] = useState<ContractTemplate[]>([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signingContract, setSigningContract] = useState<Contract | null>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     setPropertiesState(store.getProperties());
@@ -2834,7 +2979,7 @@ export default function App() {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} meterReadings={meterReadings} />;
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} tenants={tenants} contracts={contracts} />;
-        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} users={users} setUsers={setUsers} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} users={users} setUsers={setUsers} onSignContract={setSigningContract} />;
         case 'meters': return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
         case 'reminders': return <RemindersTab properties={properties} reminders={reminders} setReminders={setReminders} contracts={contracts} />;
         case 'users': return <UsersTab users={users} setUsers={setUsers} tenants={tenants} />;
@@ -2848,8 +2993,38 @@ export default function App() {
 
     return (
       <div className="flex min-h-screen bg-slate-100">
-        <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} />
-        <main className="flex-1 p-8">{renderAdminContent()}</main>
+        <AdminSidebar 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab} 
+          currentUser={currentUser} 
+          onLogout={handleLogout} 
+          isMobile={isMobile}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+        <div className="flex-1 flex flex-col min-w-0">
+          {isMobile && (
+            <header className="bg-slate-800 text-white p-4 flex items-center gap-3 sticky top-0 z-30">
+              <button onClick={() => setSidebarOpen(true)} className="p-2 hover:bg-slate-700 rounded-lg">
+                <Menu className="w-6 h-6" />
+              </button>
+              <h1 className="font-semibold">Панель администратора</h1>
+            </header>
+          )}
+          <main className="flex-1 p-4 md:p-8 overflow-auto">{renderAdminContent()}</main>
+        </div>
+        {signingContract && (
+          <SignaturePad
+            title={`Подписание договора`}
+            subtitle={`Объект: ${properties.find(p => p.id === signingContract.propertyId)?.name || ''}`}
+            onSave={(signature) => {
+              const updated = { ...signingContract, tenantSignature: signature, signedAt: new Date().toISOString() };
+              setContracts(contracts.map(c => c.id === signingContract.id ? updated : c));
+              setSigningContract(null);
+            }}
+            onCancel={() => setSigningContract(null)}
+          />
+        )}
       </div>
     );
   }
@@ -2869,8 +3044,26 @@ export default function App() {
 
     return (
       <div className="flex min-h-screen bg-slate-100">
-        <OwnerSidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} />
-        <main className="flex-1 p-8">{renderOwnerContent()}</main>
+        <OwnerSidebar 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab} 
+          currentUser={currentUser} 
+          onLogout={handleLogout} 
+          isMobile={isMobile}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+        <div className="flex-1 flex flex-col min-w-0">
+          {isMobile && (
+            <header className="bg-amber-800 text-white p-4 flex items-center gap-3 sticky top-0 z-30">
+              <button onClick={() => setSidebarOpen(true)} className="p-2 hover:bg-amber-700 rounded-lg">
+                <Menu className="w-6 h-6" />
+              </button>
+              <h1 className="font-semibold">Кабинет собственника</h1>
+            </header>
+          )}
+          <main className="flex-1 p-4 md:p-8 overflow-auto">{renderOwnerContent()}</main>
+        </div>
       </div>
     );
   }
@@ -2880,7 +3073,7 @@ export default function App() {
     const renderTenantContent = () => {
       switch (activeTab) {
         case 'tenant-dashboard': return <TenantDashboard currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} reminders={reminders} />;
-        case 'tenant-contract': return <TenantContractTab currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} />;
+        case 'tenant-contract': return <TenantContractTab currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} onSignContract={setSigningContract} />;
         case 'tenant-meters': return <TenantMetersTab currentUser={currentUser} tenants={tenants} contracts={contracts} properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
         case 'tenant-bills': return <TenantBillsTab currentUser={currentUser} tenants={tenants} contracts={contracts} meterReadings={meterReadings} />;
         case 'tenant-reminders': return <TenantRemindersTab currentUser={currentUser} tenants={tenants} contracts={contracts} reminders={reminders} setReminders={setReminders} />;
@@ -2890,8 +3083,38 @@ export default function App() {
 
     return (
       <div className="flex min-h-screen bg-slate-100">
-        <TenantSidebar activeTab={activeTab} setActiveTab={setActiveTab} currentUser={currentUser} onLogout={handleLogout} />
-        <main className="flex-1 p-8">{renderTenantContent()}</main>
+        <TenantSidebar 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab} 
+          currentUser={currentUser} 
+          onLogout={handleLogout} 
+          isMobile={isMobile}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+        <div className="flex-1 flex flex-col min-w-0">
+          {isMobile && (
+            <header className="bg-emerald-800 text-white p-4 flex items-center gap-3 sticky top-0 z-30">
+              <button onClick={() => setSidebarOpen(true)} className="p-2 hover:bg-emerald-700 rounded-lg">
+                <Menu className="w-6 h-6" />
+              </button>
+              <h1 className="font-semibold">Мой дом</h1>
+            </header>
+          )}
+          <main className="flex-1 p-4 md:p-8 overflow-auto">{renderTenantContent()}</main>
+        </div>
+        {signingContract && (
+          <SignaturePad
+            title="Подписание договора"
+            subtitle={`Объект: ${properties.find(p => p.id === signingContract.propertyId)?.name || ''}`}
+            onSave={(signature) => {
+              const updated = { ...signingContract, tenantSignature: signature, signedAt: new Date().toISOString() };
+              setContracts(contracts.map(c => c.id === signingContract.id ? updated : c));
+              setSigningContract(null);
+            }}
+            onCancel={() => setSigningContract(null)}
+          />
+        )}
       </div>
     );
   }

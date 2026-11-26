@@ -28,6 +28,10 @@ export interface Contract {
   status: 'active' | 'expired' | 'terminated';
   notes: string;
   createdAt: string;
+  tenantSignature?: string; // base64 подписи арендатора
+  ownerSignature?: string; // base64 подписи собственника
+  signedAt?: string; // дата подписания
+  templateId?: string; // ID использованного шаблона
 }
 
 export interface MeterReading {
