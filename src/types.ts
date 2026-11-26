@@ -21,16 +21,49 @@ export interface Contract {
   id: string;
   propertyId: string;
   tenantId: string;
+  ownerId: string; // ID собственника
   startDate: string;
   endDate: string;
   rentAmount: number;
   deposit: number;
-  status: 'active' | 'expired' | 'terminated';
+  status: 'draft' | 'pending_signatures' | 'signed' | 'terminated';
   notes: string;
   createdAt: string;
+  
+  // Паспортные данные арендатора
+  tenantPassport?: {
+    fullName: string;
+    series: string;
+    number: string;
+    issuedBy: string;
+    issueDate: string;
+    registrationAddress: string;
+    birthDate?: string;
+    photo?: string; // base64 фото паспорта
+  };
+  
+  // Паспортные данные собственника
+  ownerPassport?: {
+    fullName: string;
+    series: string;
+    number: string;
+    issuedBy: string;
+    issueDate: string;
+    registrationAddress: string;
+    birthDate?: string;
+    photo?: string;
+  };
+  
+  // Условия договора (редактируемые)
+  contractTerms?: string[];
+  
+  // Подписи
   tenantSignature?: string; // base64 подписи арендатора
   ownerSignature?: string; // base64 подписи собственника
-  signedAt?: string; // дата подписания
+  tenantSignedAt?: string;
+  ownerSignedAt?: string;
+  signedAt?: string; // дата когда обе стороны подписали
+  
   templateId?: string; // ID использованного шаблона
 }
 
@@ -47,13 +80,15 @@ export interface MeterReading {
 
 export interface Reminder {
   id: string;
-  type: 'meter_reading' | 'payment' | 'contract_expiry';
+  type: 'meter_reading' | 'payment' | 'contract_expiry' | 'sign_contract';
   propertyId: string;
+  contractId?: string;
   title: string;
   description: string;
   dueDate: string;
   isCompleted: boolean;
   createdAt: string;
+  targetUserId?: string; // для кого уведомление
 }
 
 export interface UtilityRates {
