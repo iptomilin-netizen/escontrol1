@@ -1665,16 +1665,202 @@ export default function App() {
     loadData();
   }, []);
 
-  const setProperties = async (p: Property[]) => { setPropertiesState(p); await store.saveProperties(p); };
-  const setTenants = async (t: Tenant[]) => { setTenantsState(t); await store.saveTenants(t); };
-  const setContracts = async (c: Contract[]) => { setContractsState(c); await store.saveContracts(c); };
-  const setMeterReadings = async (r: MeterReading[]) => { setMeterReadingsState(r); await store.saveMeterReadings(r); };
-  const setReminders = async (r: Reminder[]) => { setRemindersState(r); await store.saveReminders(r); };
-  const setUtilityRates = async (r: UtilityRates) => { setUtilityRatesState(r); await store.saveUtilityRates(r); };
-  const setUsers = async (u: User[]) => { setUsersState(u); await store.saveUsers(u); };
-  const setOwners = async (o: Owner[]) => { setOwnersState(o); await store.saveOwners(o); };
-  const setManagementContracts = async (c: ManagementContract[]) => { setManagementContractsState(c); await store.saveManagementContracts(c); };
-  const setContractTemplates = async (t: ContractTemplate[]) => { setContractTemplatesState(t); await store.saveContractTemplates(t); };
+  // Wrapper функции для совместимости с существующим кодом
+  const setProperties = async (p: Property[]) => {
+    const currentIds = new Set(properties.map(x => x.id));
+    const newIds = new Set(p.map(x => x.id));
+    
+    // Удаляем отсутствующие
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteProperty(id);
+      }
+    }
+    
+    // Создаём или обновляем
+    for (const prop of p) {
+      if (currentIds.has(prop.id)) {
+        await store.updateProperty(prop.id, prop);
+      } else {
+        await store.createProperty(prop);
+      }
+    }
+    
+    setPropertiesState(p);
+  };
+
+  const setTenants = async (t: Tenant[]) => {
+    const currentIds = new Set(tenants.map(x => x.id));
+    const newIds = new Set(t.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteTenant(id);
+      }
+    }
+    
+    for (const tenant of t) {
+      if (currentIds.has(tenant.id)) {
+        await store.updateTenant(tenant.id, tenant);
+      } else {
+        await store.createTenant(tenant);
+      }
+    }
+    
+    setTenantsState(t);
+  };
+
+  const setContracts = async (c: Contract[]) => {
+    const currentIds = new Set(contracts.map(x => x.id));
+    const newIds = new Set(c.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteContract(id);
+      }
+    }
+    
+    for (const contract of c) {
+      if (currentIds.has(contract.id)) {
+        await store.updateContract(contract.id, contract);
+      } else {
+        await store.createContract(contract);
+      }
+    }
+    
+    setContractsState(c);
+  };
+
+  const setMeterReadings = async (r: MeterReading[]) => {
+    const currentIds = new Set(meterReadings.map(x => x.id));
+    const newIds = new Set(r.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteMeterReading(id);
+      }
+    }
+    
+    for (const reading of r) {
+      if (currentIds.has(reading.id)) {
+        await store.updateMeterReading(reading.id, reading);
+      } else {
+        await store.createMeterReading(reading);
+      }
+    }
+    
+    setMeterReadingsState(r);
+  };
+
+  const setReminders = async (r: Reminder[]) => {
+    const currentIds = new Set(reminders.map(x => x.id));
+    const newIds = new Set(r.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteReminder(id);
+      }
+    }
+    
+    for (const reminder of r) {
+      if (currentIds.has(reminder.id)) {
+        await store.updateReminder(reminder.id, reminder);
+      } else {
+        await store.createReminder(reminder);
+      }
+    }
+    
+    setRemindersState(r);
+  };
+
+  const setUtilityRates = async (r: UtilityRates) => {
+    setUtilityRatesState(r);
+    await store.saveUtilityRates(r);
+  };
+
+  const setUsers = async (u: User[]) => {
+    const currentIds = new Set(users.map(x => x.id));
+    const newIds = new Set(u.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteUser(id);
+      }
+    }
+    
+    for (const user of u) {
+      if (currentIds.has(user.id)) {
+        await store.updateUser(user.id, user);
+      } else {
+        await store.createUser(user);
+      }
+    }
+    
+    setUsersState(u);
+  };
+
+  const setOwners = async (o: Owner[]) => {
+    const currentIds = new Set(owners.map(x => x.id));
+    const newIds = new Set(o.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteOwner(id);
+      }
+    }
+    
+    for (const owner of o) {
+      if (currentIds.has(owner.id)) {
+        await store.updateOwner(owner.id, owner);
+      } else {
+        await store.createOwner(owner);
+      }
+    }
+    
+    setOwnersState(o);
+  };
+
+  const setManagementContracts = async (c: ManagementContract[]) => {
+    const currentIds = new Set(managementContracts.map(x => x.id));
+    const newIds = new Set(c.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteManagementContract(id);
+      }
+    }
+    
+    for (const contract of c) {
+      if (currentIds.has(contract.id)) {
+        await store.updateManagementContract(contract.id, contract);
+      } else {
+        await store.createManagementContract(contract);
+      }
+    }
+    
+    setManagementContractsState(c);
+  };
+
+  const setContractTemplates = async (t: ContractTemplate[]) => {
+    const currentIds = new Set(contractTemplates.map(x => x.id));
+    const newIds = new Set(t.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteContractTemplate(id);
+      }
+    }
+    
+    for (const template of t) {
+      if (currentIds.has(template.id)) {
+        await store.updateContractTemplate(template.id, template);
+      } else {
+        await store.createContractTemplate(template);
+      }
+    }
+    
+    setContractTemplatesState(t);
+  };
 
   const handleLogin = (user: User) => {
     setCurrentUserState(user); store.setCurrentUser(user);

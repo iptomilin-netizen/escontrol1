@@ -48,53 +48,51 @@ VITE_PB_URL=http://127.0.0.1:8090
 
 Откройте админку PocketBase: `http://127.0.0.1:8090/_/`
 
-Создайте первого администратора (email + пароль).
+Создайте первого суперпользователя (email + пароль).
 
-Запустите скрипт инициализации:
+Миграции выполняются автоматически при запуске PocketBase. Все коллекции и правила доступа создаются из файлов в `pb_migrations/`:
+
+- `1700000001_create_base_collections.js` - owners, tenants, objects
+- `1700000002_create_contracts_collections.js` - owner_contracts, leases, lease_passports, lease_signatures, handover_acts, handover_items, contract_templates
+- `1700000003_create_meters_and_reminders.js` - meters, meter_readings, utility_tariffs, utility_fixed, reminders
+- `1700000004_extend_users_collection.js` - расширение auth-коллекции users
+
+### 6. Наполнение демо-данными
+
+Установите переменные окружения для суперпользователя:
 
 ```bash
-node scripts/init-pocketbase.js
+export PB_ADMIN_EMAIL=your_admin_email
+export PB_ADMIN_PASSWORD=your_admin_password
 ```
 
-Скрипт создаст все необходимые коллекции:
-- `owners` - собственники
-- `tenants` - арендаторы
-- `objects` - объекты недвижимости
-- `leases` - договоры аренды
-- `owner_contracts` - договоры управления
-- `tariff_versions` - версии тарифов
-- `lease_passports` - паспортные данные
-- `lease_signatures` - подписи договоров
-- `handover_acts` - акты приёма-передачи
-- `handover_items` - предметы в актах
-- `contract_templates` - шаблоны договоров
-- `meters` - счётчики
-- `meter_readings` - показания счётчиков
-- `utility_tariffs` - тарифы ЖКУ
-- `utility_fixed` - фиксированные платежи
-- `reminders` - напоминания
+Запустите скрипт наполнения демо-данными:
 
-### 6. Настройка правил доступа
+```bash
+node scripts/seed-demo-data.js
+```
 
-В админке PocketBase для каждой коллекции настройте правила доступа согласно ТЗ:
+Скрипт создаст тестовых пользователей:
+- Менеджер: manager@example.com / manager123
+- Собственник 1: owner1@example.com / owner123
+- Собственник 2: owner2@example.com / owner123
+- Арендатор 1: tenant1@example.com / tenant123
+- Арендатор 2: tenant2@example.com / tenant123
 
-**Пример для `objects`:**
-- List rule: `@request.auth.role = "manager" || owner = @request.auth.owner`
-- View rule: `@request.auth.role = "manager" || owner = @request.auth.owner`
-- Create rule: `@request.auth.role = "manager"`
-- Update rule: `@request.auth.role = "manager"`
-- Delete rule: `@request.auth.role = "manager"`
+### 7. Тестирование изоляции данных
 
-### 7. Создание первого менеджера
+Запустите тест изоляции:
 
-В админке PocketBase:
-1. Откройте коллекцию `users`
-2. Создайте новую запись
-3. Заполните:
-   - email: manager@example.com
-   - password: (придумайте пароль)
-   - role: `manager`
-   - full_name: Иванов Иван Иванович
+```bash
+node scripts/test-isolation.js
+```
+
+Тест проверяет:
+- Собственник A не видит объекты собственника B
+- Жилец видит только свои договоры
+- Жилец не имеет доступа к объектам
+- Жилец видит только свои показания счётчиков
+- Жилец видит только свои напоминания
 
 ### 8. Запуск приложения
 
