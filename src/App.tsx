@@ -151,12 +151,14 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const users = store.getUsers();
-    const user = users.find(u => u.login === login && u.password === password);
-    if (user) { store.setCurrentUser(user); onLogin(user); }
-    else setError('Неверный логин или пароль');
+    try {
+      const user = await store.login(login, password);
+      onLogin(user);
+    } catch (err) {
+      setError('Неверный логин или пароль');
+    }
   };
 
   return (
@@ -1638,27 +1640,36 @@ export default function App() {
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    setPropertiesState(store.getProperties());
-    setTenantsState(store.getTenants());
-    setContractsState(store.getContracts());
-    setMeterReadingsState(store.getMeterReadings());
-    setRemindersState(store.getReminders());
-    setUtilityRatesState(store.getUtilityRates());
-    setUsersState(store.getUsers());
-    setOwnersState(store.getOwners());
-    setManagementContractsState(store.getManagementContracts());
-    setCurrentUserState(store.getCurrentUser());
+    const loadData = async () => {
+      try {
+        await store.loadAllData();
+        setPropertiesState(store.getProperties());
+        setTenantsState(store.getTenants());
+        setContractsState(store.getContracts());
+        setMeterReadingsState(store.getMeterReadings());
+        setRemindersState(store.getReminders());
+        setUtilityRatesState(store.getUtilityRates());
+        setUsersState(store.getUsers());
+        setOwnersState(store.getOwners());
+        setManagementContractsState(store.getManagementContracts());
+        setContractTemplatesState(store.getContractTemplates());
+        setCurrentUserState(store.getCurrentUser());
+      } catch (error) {
+        console.error('Ошибка загрузки данных:', error);
+      }
+    };
+    loadData();
   }, []);
 
-  const setProperties = (p: Property[]) => { setPropertiesState(p); store.saveProperties(p); };
-  const setTenants = (t: Tenant[]) => { setTenantsState(t); store.saveTenants(t); };
-  const setContracts = (c: Contract[]) => { setContractsState(c); store.saveContracts(c); };
-  const setMeterReadings = (r: MeterReading[]) => { setMeterReadingsState(r); store.saveMeterReadings(r); };
-  const setReminders = (r: Reminder[]) => { setRemindersState(r); store.saveReminders(r); };
-  const setUtilityRates = (r: UtilityRates) => { setUtilityRatesState(r); store.saveUtilityRates(r); };
-  const setUsers = (u: User[]) => { setUsersState(u); store.saveUsers(u); };
-  const setOwners = (o: Owner[]) => { setOwnersState(o); store.saveOwners(o); };
-  const setManagementContracts = (c: ManagementContract[]) => { setManagementContractsState(c); store.saveManagementContracts(c); };
+  const setProperties = async (p: Property[]) => { setPropertiesState(p); await store.saveProperties(p); };
+  const setTenants = async (t: Tenant[]) => { setTenantsState(t); await store.saveTenants(t); };
+  const setContracts = async (c: Contract[]) => { setContractsState(c); await store.saveContracts(c); };
+  const setMeterReadings = async (r: MeterReading[]) => { setMeterReadingsState(r); await store.saveMeterReadings(r); };
+  const setReminders = async (r: Reminder[]) => { setRemindersState(r); await store.saveReminders(r); };
+  const setUtilityRates = async (r: UtilityRates) => { setUtilityRatesState(r); await store.saveUtilityRates(r); };
+  const setUsers = async (u: User[]) => { setUsersState(u); await store.saveUsers(u); };
+  const setOwners = async (o: Owner[]) => { setOwnersState(o); await store.saveOwners(o); };
+  const setManagementContracts = async (c: ManagementContract[]) => { setManagementContractsState(c); await store.saveManagementContracts(c); };
 
   const handleLogin = (user: User) => {
     setCurrentUserState(user); store.setCurrentUser(user);
