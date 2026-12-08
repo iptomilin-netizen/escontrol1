@@ -15,6 +15,7 @@ import SignaturePad from './SignaturePad';
 import PassportOCR from './PassportOCR';
 import ContractView from './ContractView';
 import ContractPrint from './ContractPrint';
+import ManagementContractPrint from './ManagementContractPrint';
 import InputMask from './InputMask';
 import { useIsMobile } from './hooks';
 
@@ -520,16 +521,54 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
   const handleSubmit = () => {
     if (!form.propertyId || !form.ownerId || !form.startDate || !form.endDate || !form.rentAmount) return;
     let tenantId = form.tenantId;
+    
     if (!tenantId && newTenantName) {
+      // Создаём нового арендатора
       const nt: Tenant = { id: uuidv4(), name: newTenantName, phone: newTenantPhone, email: '' };
       let userId: string | undefined;
       if (newTenantLogin && newTenantPassword) {
         userId = uuidv4();
         setUsers([...users, { id: userId, login: newTenantLogin, password: newTenantPassword, role: 'tenant', tenantId: nt.id, name: newTenantName, createdAt: new Date().toISOString() }]);
       }
+      nt.userId = userId;
       setTenants([...tenants, nt]);
       tenantId = nt.id;
+    } else if (tenantId && editingContract) {
+      // Редактируем существующего арендатора
+      const existingTenant = tenants.find(t => t.id === tenantId);
+      if (existingTenant) {
+        const updatedTenant = { ...existingTenant };
+        
+        // Обновляем пользователя, если есть
+        if (existingTenant.userId) {
+          if (newTenantLogin) {
+            // Обновляем существующего пользователя
+            setUsers(users.map(u => u.id === existingTenant.userId ? { 
+              ...u, 
+              login: newTenantLogin, 
+              password: newTenantPassword || u.password, 
+              name: newTenantName || u.name 
+            } : u));
+          } else {
+            // Убираем доступ к ЛК
+            setUsers(users.filter(u => u.id !== existingTenant.userId));
+            updatedTenant.userId = undefined;
+          }
+        } else if (newTenantLogin && newTenantPassword) {
+          // Создаём нового пользователя для существующего арендатора
+          const userId = uuidv4();
+          setUsers([...users, { id: userId, login: newTenantLogin, password: newTenantPassword, role: 'tenant', tenantId: existingTenant.id, name: existingTenant.name, createdAt: new Date().toISOString() }]);
+          updatedTenant.userId = userId;
+        }
+        
+        // Обновляем данные арендатора
+        if (newTenantName) updatedTenant.name = newTenantName;
+        if (newTenantPhone) updatedTenant.phone = newTenantPhone;
+        
+        setTenants(tenants.map(t => t.id === tenantId ? updatedTenant : t));
+      }
     }
+    
     if (!tenantId) return;
 
     if (editingContract) {
@@ -619,7 +658,27 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
           <div className="flex gap-1 flex-shrink-0 flex-wrap">
             <button onClick={() => onView(contract)} className="p-2 text-slate-400 hover:text-blue-600" title="Просмотр"><Eye className="w-4 h-4" /></button>
             <button onClick={() => onPrint(contract)} className="p-2 text-slate-400 hover:text-purple-600" title="Печать/Скачать"><Printer className="w-4 h-4" /></button>
-            {contract.status === 'draft' && <button onClick={() => { setForm(contract); setEditingContract(contract); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать"><Edit2 className="w-4 h-4" /></button>}
+            {contract.status === 'draft' && <button onClick={() => { 
+              setForm(contract); 
+              setEditingContract(contract); 
+              // Загружаем данные арендатора
+              const tenant = tenants.find(t => t.id === contract.tenantId);
+              if (tenant) {
+                setNewTenantName(tenant.name);
+                setNewTenantPhone(tenant.phone);
+                if (tenant.userId) {
+                  const user = users.find(u => u.id === tenant.userId);
+                  if (user) {
+                    setNewTenantLogin(user.login);
+                    setNewTenantPassword('');
+                  }
+                } else {
+                  setNewTenantLogin('');
+                  setNewTenantPassword('');
+                }
+              }
+              setShowForm(true); 
+            }} className="p-2 text-slate-400 hover:text-blue-600" title="Редактировать"><Edit2 className="w-4 h-4" /></button>}
             {contract.status === 'draft' && <button onClick={() => sendToSign(contract)} className="p-2 text-yellow-600 hover:bg-yellow-50" title="Отправить на подпись"><PenTool className="w-4 h-4" /></button>}
             {contract.status === 'signed' && !contract.handoverAct && <button onClick={() => onHandover(contract)} className="p-2 text-blue-600 hover:bg-blue-50" title="Акт приема-передачи"><ClipboardList className="w-4 h-4" /></button>}
             {(contract.status === 'pending_signatures' || contract.status === 'signed') && <button onClick={() => onSign(contract, 'owner')} className="p-2 text-amber-600 hover:bg-amber-50" title="Подписать (собств.)"><PenTool className="w-4 h-4" /></button>}
@@ -657,7 +716,32 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
             <div className="border-t pt-4">
               <h4 className="font-medium mb-2">Арендатор</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div><label className="block text-sm font-medium mb-1">Существующий</label><select value={form.tenantId || ''} onChange={e => setForm({ ...form, tenantId: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">— Новый —</option>{tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+                <div><label className="block text-sm font-medium mb-1">Существующий</label><select value={form.tenantId || ''} onChange={e => {
+                  setForm({ ...form, tenantId: e.target.value });
+                  // Загружаем данные арендатора при выборе
+                  if (e.target.value) {
+                    const tenant = tenants.find(t => t.id === e.target.value);
+                    if (tenant) {
+                      setNewTenantName(tenant.name);
+                      setNewTenantPhone(tenant.phone);
+                      if (tenant.userId) {
+                        const user = users.find(u => u.id === tenant.userId);
+                        if (user) {
+                          setNewTenantLogin(user.login);
+                          setNewTenantPassword('');
+                        }
+                      } else {
+                        setNewTenantLogin('');
+                        setNewTenantPassword('');
+                      }
+                    }
+                  } else {
+                    setNewTenantName('');
+                    setNewTenantPhone('');
+                    setNewTenantLogin('');
+                    setNewTenantPassword('');
+                  }
+                }} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="">— Новый —</option>{tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
                 {!form.tenantId && (<>
                   <div><label className="block text-sm font-medium mb-1">ФИО *</label><input type="text" value={newTenantName} onChange={e => setNewTenantName(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" placeholder="Иванов Иван Иванович" /></div>
                   <div><label className="block text-sm font-medium mb-1">Телефон</label><InputMask mask="phone" value={newTenantPhone} onChange={setNewTenantPhone} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
@@ -665,6 +749,66 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
                   <div><label className="block text-sm font-medium mb-1">Пароль ЛК</label><input type="text" value={newTenantPassword} onChange={e => setNewTenantPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
                 </>)}
               </div>
+              
+              {/* Блок редактирования данных доступа при редактировании договора */}
+              {form.tenantId && editingContract && (() => {
+                const tenant = tenants.find(t => t.id === form.tenantId);
+                if (!tenant) return null;
+                const user = tenant.userId ? users.find(u => u.id === tenant.userId) : null;
+                
+                return (
+                  <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <h5 className="font-medium text-sm mb-2 flex items-center gap-2">
+                      <Shield className="w-4 h-4" />
+                      Доступ к личному кабинету арендатора
+                    </h5>
+                    {user ? (
+                      <div className="space-y-3">
+                        <div className="p-2 bg-green-100 rounded text-sm text-green-700">
+                          ✓ Доступ активен. Текущий логин: <strong>{user.login}</strong>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium mb-1">Новый логин (оставьте пустым, чтобы не менять)</label>
+                            <input type="text" value={newTenantLogin} onChange={e => setNewTenantLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm outline-none" placeholder={user.login} />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium mb-1">Новый пароль (оставьте пустым, чтобы не менять)</label>
+                            <input type="text" value={newTenantPassword} onChange={e => setNewTenantPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm outline-none" placeholder="••••••••" />
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (confirm('Убрать доступ к личному кабинету арендатора?')) {
+                              setNewTenantLogin('');
+                              setNewTenantPassword('');
+                            }
+                          }}
+                          className="text-xs text-red-600 hover:text-red-700"
+                        >
+                          Убрать доступ к ЛК
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="p-2 bg-yellow-100 rounded text-sm text-yellow-700">
+                          ⚠ Доступ к ЛК не создан
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium mb-1">Логин</label>
+                            <input type="text" value={newTenantLogin} onChange={e => setNewTenantLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm outline-none" />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium mb-1">Пароль</label>
+                            <input type="text" value={newTenantPassword} onChange={e => setNewTenantPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm outline-none" />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="border-t pt-4">
@@ -868,10 +1012,41 @@ function OwnersTab({ owners, setOwners, users, setUsers, properties, managementC
   const handleSubmit = () => {
     if (!form.fullName) return;
     let userId: string | undefined;
+    
     if (editing) {
-      setOwners(owners.map(o => o.id === editing.id ? { ...o, ...form } as Owner : o));
+      // При редактировании - обновляем собственника
+      const updatedOwner = { ...editing, ...form } as Owner;
+      setOwners(owners.map(o => o.id === editing.id ? updatedOwner : o));
+      
+      // Обновляем или создаём пользователя
+      if (editing.userId) {
+        // Пользователь уже существует - обновляем его
+        if (createLogin && login) {
+          setUsers(users.map(u => u.id === editing.userId ? { 
+            ...u, 
+            login, 
+            password: password || u.password, 
+            name: form.fullName! 
+          } : u));
+        } else if (!createLogin) {
+          // Убираем доступ к ЛК
+          setUsers(users.filter(u => u.id !== editing.userId));
+          updatedOwner.userId = undefined;
+          setOwners(owners.map(o => o.id === editing.id ? updatedOwner : o));
+        }
+      } else if (createLogin && login && password) {
+        // Создаём нового пользователя
+        userId = uuidv4();
+        setUsers([...users, { id: userId, login, password, role: 'owner', name: form.fullName!, ownerId: editing.id, createdAt: new Date().toISOString() }]);
+        updatedOwner.userId = userId;
+        setOwners(owners.map(o => o.id === editing.id ? updatedOwner : o));
+      }
     } else {
-      if (createLogin && login && password) { userId = uuidv4(); setUsers([...users, { id: userId, login, password, role: 'owner', name: form.fullName!, createdAt: new Date().toISOString() }]); }
+      // При создании - создаём нового собственника
+      if (createLogin && login && password) { 
+        userId = uuidv4(); 
+        setUsers([...users, { id: userId, login, password, role: 'owner', name: form.fullName!, createdAt: new Date().toISOString() }]); 
+      }
       const newOwner: Owner = { 
         id: uuidv4(), 
         fullName: form.fullName!, 
@@ -918,7 +1093,7 @@ function OwnersTab({ owners, setOwners, users, setUsers, properties, managementC
   };
   return (
     <div>
-      <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Собственники</h2><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button></div>
+      <div className="flex items-center justify-between mb-6"><h2 className="text-xl md:text-2xl font-bold">Собственники</h2><button onClick={() => { setEditing(null); setShowForm(true); }} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button></div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
           <h3 className="text-lg font-semibold mb-4">{editing ? 'Редактировать собственника' : 'Новый собственник'}</h3>
@@ -939,11 +1114,80 @@ function OwnersTab({ owners, setOwners, users, setUsers, properties, managementC
             </div>
           </div>
 
+          <div className="border-t mt-4 pt-4">
+            <h4 className="font-medium mb-3 flex items-center gap-2"><Shield className="w-4 h-4" />Доступ к личному кабинету</h4>
+            {editing && editing.userId ? (
+              // Режим редактирования с существующим пользователем
+              <div className="space-y-3">
+                <div className="p-3 bg-green-50 rounded-lg">
+                  <p className="text-sm text-green-700">✓ Доступ к ЛК активен</p>
+                  {(() => {
+                    const user = users.find(u => u.id === editing.userId);
+                    return user ? <p className="text-xs text-slate-600 mt-1">Текущий логин: <strong>{user.login}</strong></p> : null;
+                  })()}
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={createLogin} onChange={e => {
+                    setCreateLogin(e.target.checked);
+                    if (e.target.checked) {
+                      const user = users.find(u => u.id === editing.userId);
+                      if (user) {
+                        setLogin(user.login);
+                        setPassword('');
+                      }
+                    }
+                  }} className="w-4 h-4" />
+                  <span className="text-sm">Изменить данные доступа</span>
+                </label>
+                {createLogin && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Логин</label>
+                      <input type="text" value={login} onChange={e => setLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Новый пароль (оставьте пустым, чтобы не менять)</label>
+                      <input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="••••••••" />
+                    </div>
+                  </div>
+                )}
+                <button
+                  onClick={() => {
+                    if (confirm('Убрать доступ к личному кабинету?')) {
+                      setCreateLogin(false);
+                      // При сохранении пользователь будет удалён
+                    }
+                  }}
+                  className="text-sm text-red-600 hover:text-red-700"
+                >
+                  Убрать доступ к ЛК
+                </button>
+              </div>
+            ) : (
+              // Режим создания или редактирования без пользователя
+              <>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={createLogin} onChange={e => setCreateLogin(e.target.checked)} className="w-4 h-4" />
+                  <span className="text-sm">{editing ? 'Создать доступ к ЛК' : 'Создать логин для ЛК'}</span>
+                </label>
+                {createLogin && (
+                  <div className="grid grid-cols-2 gap-3 mt-2">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Логин</label>
+                      <input type="text" value={login} onChange={e => setLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Логин" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Пароль</label>
+                      <input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Пароль" />
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
           {!editing && (
             <>
-              <label className="flex items-center gap-2 mt-4 cursor-pointer"><input type="checkbox" checked={createLogin} onChange={e => setCreateLogin(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать логин для ЛК</span></label>
-              {createLogin && <div className="grid grid-cols-2 gap-3 mt-2"><div><input type="text" value={login} onChange={e => setLogin(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Логин" /></div><div><input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 outline-none" placeholder="Пароль" /></div></div>}
-
               <label className="flex items-center gap-2 mt-4 cursor-pointer"><input type="checkbox" checked={createManagement} onChange={e => setCreateManagement(e.target.checked)} className="w-4 h-4" /><span className="text-sm">Создать договор управления</span></label>
               {createManagement && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 p-3 bg-amber-50 rounded-lg">
@@ -962,15 +1206,33 @@ function OwnersTab({ owners, setOwners, users, setUsers, properties, managementC
       )}
       <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">ФИО</th><th className="px-4 py-3">Телефон</th><th className="px-4 py-3">Объектов</th><th className="px-4 py-3">ЛК</th><th className="px-4 py-3"></th></tr></thead><tbody>{owners.map(o => {
         const propsCount = store.getProperties().filter(p => p.ownerId === o.id).length;
-        return (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3 text-sm">{propsCount}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><div className="flex gap-1"><button onClick={() => { setForm(o); setEditing(o); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></div></td></tr>);
+        return (<tr key={o.id} className="border-t"><td className="px-4 py-3 font-medium">{o.fullName}</td><td className="px-4 py-3 text-sm">{o.phone || '—'}</td><td className="px-4 py-3 text-sm">{propsCount}</td><td className="px-4 py-3">{o.userId ? <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Есть</span> : <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">Нет</span>}</td><td className="px-4 py-3"><div className="flex gap-1"><button onClick={() => { 
+          setForm(o); 
+          setEditing(o); 
+          // Загружаем данные пользователя, если есть
+          if (o.userId) {
+            const user = users.find(u => u.id === o.userId);
+            if (user) {
+              setLogin(user.login);
+              setPassword('');
+              setCreateLogin(true);
+            }
+          } else {
+            setLogin('');
+            setPassword('');
+            setCreateLogin(false);
+          }
+          setShowForm(true); 
+        }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button><button onClick={() => { if (confirm('Удалить?')) { if (o.userId) setUsers(users.filter(u => u.id !== o.userId)); setOwners(owners.filter(x => x.id !== o.id)); } }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></div></td></tr>);
       })}</tbody></table></div>
     </div>
   );
 }
 
 // ============ MANAGEMENT CONTRACTS (ДУ) ============
-function ManagementContractsTab({ owners, properties, managementContracts, setManagementContracts }: {
+function ManagementContractsTab({ owners, properties, managementContracts, setManagementContracts, onPrint }: {
   owners: Owner[]; properties: Property[]; managementContracts: ManagementContract[]; setManagementContracts: (c: ManagementContract[]) => void;
+  onPrint: (c: ManagementContract) => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<ManagementContract | null>(null);
@@ -1013,6 +1275,7 @@ function ManagementContractsTab({ owners, properties, managementContracts, setMa
             </div>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Активный</span>
             <div className="flex gap-1">
+              <button onClick={() => onPrint(c)} className="p-2 text-slate-400 hover:text-purple-600" title="Печать/Скачать"><Printer className="w-4 h-4" /></button>
               <button onClick={() => { setForm(c); setEditing(c); setShowForm(true); }} className="p-2 text-slate-400 hover:text-blue-600"><Edit2 className="w-4 h-4" /></button>
               <button onClick={() => { if (confirm('Удалить?')) setManagementContracts(managementContracts.filter(x => x.id !== c.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
             </div>
@@ -1368,6 +1631,7 @@ export default function App() {
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const [printingContract, setPrintingContract] = useState<Contract | null>(null);
+  const [printingManagementContract, setPrintingManagementContract] = useState<ManagementContract | null>(null);
   const [ocrForContract, setOcrForContract] = useState<{ contractId: string; role: 'tenant' | 'owner' } | null>(null);
   const [handoverForContract, setHandoverForContract] = useState<Contract | null>(null);
   const [renewalConfirm, setRenewalConfirm] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
@@ -1496,7 +1760,7 @@ export default function App() {
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
         case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
         case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
-        case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
+        case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} onPrint={setPrintingManagementContract} />;
         case 'templates': return <TemplatesTab />;
         case 'meters': return <MetersTab properties={properties} meterReadings={meterReadings} setMeterReadings={setMeterReadings} utilityRates={utilityRates} />;
         case 'reminders': return <RemindersTab reminders={reminders} setReminders={setReminders} properties={properties} />;
@@ -1541,6 +1805,7 @@ export default function App() {
       {signingContract && <SignaturePad title={`Подпись: ${signingContract.role === 'tenant' ? 'Арендатор' : 'Собственник'}`} subtitle={properties.find(p => p.id === signingContract.contract.propertyId)?.name || ''} onSave={handleSignatureSave} onCancel={() => setSigningContract(null)} />}
       {viewingContract && <ContractView contract={viewingContract} property={properties.find(p => p.id === viewingContract.propertyId)} tenant={tenants.find(t => t.id === viewingContract.tenantId)} owner={owners.find(o => o.id === viewingContract.ownerId)} onClose={() => setViewingContract(null)} />}
       {printingContract && <ContractPrint contract={printingContract} property={properties.find(p => p.id === printingContract.propertyId)} tenant={tenants.find(t => t.id === printingContract.tenantId)} owner={owners.find(o => o.id === printingContract.ownerId)} onClose={() => setPrintingContract(null)} />}
+      {printingManagementContract && <ManagementContractPrint contract={printingManagementContract} property={properties.find(p => p.id === printingManagementContract.propertyId)} owner={owners.find(o => o.id === printingManagementContract.ownerId)} onClose={() => setPrintingManagementContract(null)} />}
       {ocrForContract && <PassportOCR onRecognize={handleOCRSave} onCancel={() => setOcrForContract(null)} />}
       {handoverForContract && <HandoverActModal contract={handoverForContract} property={properties.find(p => p.id === handoverForContract.id)} onSave={handleHandoverSave} onClose={() => setHandoverForContract(null)} />}
       {renewalConfirm && <RenewalConfirmModal contract={renewalConfirm.contract} property={properties.find(p => p.id === renewalConfirm.contract.propertyId)} role={renewalConfirm.role} onConfirm={handleRenewalConfirm} onCancel={() => setRenewalConfirm(null)} />}
