@@ -1,5 +1,6 @@
 // Миграция: Расширение auth-коллекции users
 // Добавление полей role, owner, tenant, full_name
+// Закрытие публичной регистрации
 
 migrate((app) => {
   const usersCollection = app.findCollectionByNameOrId('_pb_users_auth');
@@ -14,25 +15,42 @@ migrate((app) => {
     { name: 'full_name', type: 'text' }
   );
 
-  // Отключаем публичную регистрацию
+  // Закрываем публичную регистрацию - только manager может создавать пользователей
+  usersCollection.listRule = '@request.auth.id != ""';
+  usersCollection.viewRule = '@request.auth.id != ""';
+  usersCollection.createRule = '@request.auth.role = "manager"';
+  usersCollection.updateRule = '@request.auth.role = "manager"';
+  usersCollection.deleteRule = '@request.auth.role = "manager"';
+  usersCollection.manageRule = '@request.auth.role = "manager"';
+
+  // Устанавливаем длительность токена
   usersCollection.authToken.duration = 604800; // 7 дней
-  usersCollection.passwordAuth.enabled = true;
-  usersCollection.oauth2.enabled = false;
-  usersCollection.allowOAuth2 = false;
-  usersCollection.requireEmail = false;
 
   app.save(usersCollection);
+  
+  console.log('✅ Коллекция users расширена, публичная регистрация закрыта');
 }, (app) => {
   const usersCollection = app.findCollectionByNameOrId('_pb_users_auth');
   
   // Удаляем добавленные поля
   const fieldsToRemove = ['role', 'owner', 'tenant', 'full_name'];
   fieldsToRemove.forEach(fieldName => {
-    const field = usersCollection.fields.getByName(fieldName);
-    if (field) {
-      usersCollection.fields.remove(field);
+    try {
+      const field = usersCollection.fields.getByName(fieldName);
+      if (field) {
+        usersCollection.fields.remove(field);
+      }
+    } catch (e) {
+      // silent
     }
   });
+  
+  // Восстанавливаем правила по умолчанию
+  usersCollection.listRule = '';
+  usersCollection.viewRule = '';
+  usersCollection.createRule = '';
+  usersCollection.updateRule = '';
+  usersCollection.deleteRule = '';
   
   app.save(usersCollection);
 });

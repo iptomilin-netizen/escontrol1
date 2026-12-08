@@ -29,6 +29,8 @@ migrate((app) => {
     ],
   });
   app.save(ownersCollection);
+  
+  console.log('✅ Коллекция owners создана');
 
   // Коллекция tenants
   const tenantsCollection = new Collection({

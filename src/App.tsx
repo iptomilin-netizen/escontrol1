@@ -1633,6 +1633,10 @@ export default function App() {
   const [owners, setOwnersState] = useState<Owner[]>([]);
   const [managementContracts, setManagementContractsState] = useState<ManagementContract[]>([]);
   const [contractTemplates, setContractTemplatesState] = useState<ContractTemplate[]>([]);
+  const [leasePassports, setLeasePassportsState] = useState<store.LeasePassport[]>([]);
+  const [leaseSignatures, setLeaseSignaturesState] = useState<store.LeaseSignature[]>([]);
+  const [handoverActs, setHandoverActsState] = useState<store.HandoverAct[]>([]);
+  const [handoverItems, setHandoverItemsState] = useState<store.HandoverItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -1657,6 +1661,10 @@ export default function App() {
         setOwnersState(store.getOwners());
         setManagementContractsState(store.getManagementContracts());
         setContractTemplatesState(store.getContractTemplates());
+        setLeasePassportsState(store.getLeasePassports());
+        setLeaseSignaturesState(store.getLeaseSignatures());
+        setHandoverActsState(store.getHandoverActs());
+        setHandoverItemsState(store.getHandoverItems());
         setCurrentUserState(store.getCurrentUser());
       } catch (error) {
         console.error('Ошибка загрузки данных:', error);
@@ -1862,6 +1870,73 @@ export default function App() {
     setContractTemplatesState(t);
   };
 
+  const setLeasePassports = async (p: store.LeasePassport[]) => {
+    const currentIds = new Set(leasePassports.map(x => x.id));
+    const newIds = new Set(p.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteLeasePassport(id);
+      }
+    }
+    
+    for (const passport of p) {
+      if (currentIds.has(passport.id)) {
+        await store.updateLeasePassport(passport.id, passport);
+      } else {
+        await store.createLeasePassport(passport);
+      }
+    }
+    
+    setLeasePassportsState(p);
+  };
+
+  const setLeaseSignatures = async (s: store.LeaseSignature[]) => {
+    setLeaseSignaturesState(s);
+  };
+
+  const setHandoverActs = async (a: store.HandoverAct[]) => {
+    const currentIds = new Set(handoverActs.map(x => x.id));
+    const newIds = new Set(a.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteHandoverAct(id);
+      }
+    }
+    
+    for (const act of a) {
+      if (currentIds.has(act.id)) {
+        await store.updateHandoverAct(act.id, act);
+      } else {
+        await store.createHandoverAct(act);
+      }
+    }
+    
+    setHandoverActsState(a);
+  };
+
+  const setHandoverItems = async (i: store.HandoverItem[]) => {
+    const currentIds = new Set(handoverItems.map(x => x.id));
+    const newIds = new Set(i.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteHandoverItem(id);
+      }
+    }
+    
+    for (const item of i) {
+      if (currentIds.has(item.id)) {
+        await store.updateHandoverItem(item.id, item);
+      } else {
+        await store.createHandoverItem(item);
+      }
+    }
+    
+    setHandoverItemsState(i);
+  };
+
   const handleLogin = (user: User) => {
     setCurrentUserState(user); store.setCurrentUser(user);
     if (user.role === 'manager') setActiveTab('dashboard');
@@ -1873,22 +1948,90 @@ export default function App() {
   const handleSign = (contract: Contract, role: 'tenant' | 'owner') => setSigningContract({ contract, role });
   const handleRenew = (contract: Contract, role: 'tenant' | 'owner') => setRenewalConfirm({ contract, role });
 
-  const handleSignatureSave = (signature: string) => {
+  const handleSignatureSave = async (signature: string) => {
     if (!signingContract) return;
     const { contract, role } = signingContract;
     const updated = { ...contract };
-    if (role === 'tenant') { updated.tenantSignature = signature; updated.tenantSignedAt = new Date().toISOString(); }
-    else { updated.ownerSignature = signature; updated.ownerSignedAt = new Date().toISOString(); }
-
-    if (updated.tenantSignature && updated.ownerSignature) {
-      updated.status = 'signed'; updated.signedAt = new Date().toISOString();
-      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: 'Договор подписан!', description: `Обе стороны подписали договор по "${properties.find(p => p.id === contract.propertyId)?.name}"`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
-    } else {
-      if (updated.status === 'draft') updated.status = 'pending_signatures';
-      const otherRole = role === 'tenant' ? 'owner' : 'tenant';
-      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: `${role === 'tenant' ? 'Арендатор' : 'Собственник'} подписал`, description: `Ожидает подпись ${otherRole === 'tenant' ? 'арендатора' : 'собственника'}`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
+    
+    // Конвертируем base64 в File
+    const byteString = atob(signature.split(',')[1]);
+    const mimeString = signature.split(',')[0].split(':')[1].split(';')[0];
+    const ab = new ArrayBuffer(byteString.length);
+    const ia = new Uint8Array(ab);
+    for (let i = 0; i < byteString.length; i++) {
+      ia[i] = byteString.charCodeAt(i);
     }
-    setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+    const blob = new Blob([ab], { type: mimeString });
+    const file = new File([blob], `signature_${role}_${Date.now()}.png`, { type: mimeString });
+    
+    // Вычисляем хеш документа
+    const docHash = btoa(JSON.stringify({
+      contractId: contract.id,
+      rentAmount: contract.rentAmount,
+      startDate: contract.startDate,
+      endDate: contract.endDate,
+    }));
+    
+    // Сохраняем подпись в PocketBase
+    try {
+      await store.createLeaseSignature({
+        leaseId: contract.id,
+        ownerId: contract.ownerId,
+        party: role,
+        signedAt: new Date().toISOString(),
+        docHash: docHash,
+        templateVersion: contract.templateId || '1.0',
+      }, file);
+      
+      if (role === 'tenant') { 
+        updated.tenantSignature = signature; 
+        updated.tenantSignedAt = new Date().toISOString(); 
+      } else { 
+        updated.ownerSignature = signature; 
+        updated.ownerSignedAt = new Date().toISOString(); 
+      }
+
+      if (updated.tenantSignature && updated.ownerSignature) {
+        updated.status = 'signed'; 
+        updated.signedAt = new Date().toISOString();
+        await setReminders([...reminders, { 
+          id: uuidv4(), 
+          type: 'sign_contract', 
+          propertyId: contract.propertyId, 
+          contractId: contract.id, 
+          title: 'Договор подписан!', 
+          description: `Обе стороны подписали договор по "${properties.find(p => p.id === contract.propertyId)?.name}"`, 
+          dueDate: new Date().toISOString().split('T')[0], 
+          isCompleted: false, 
+          createdAt: new Date().toISOString() 
+        }]);
+      } else {
+        if (updated.status === 'draft') updated.status = 'pending_signatures';
+        const otherRole = role === 'tenant' ? 'owner' : 'tenant';
+        await setReminders([...reminders, { 
+          id: uuidv4(), 
+          type: 'sign_contract', 
+          propertyId: contract.propertyId, 
+          contractId: contract.id, 
+          title: `${role === 'tenant' ? 'Арендатор' : 'Собственник'} подписал`, 
+          description: `Ожидает подпись ${otherRole === 'tenant' ? 'арендатора' : 'собственника'}`, 
+          dueDate: new Date().toISOString().split('T')[0], 
+          isCompleted: false, 
+          createdAt: new Date().toISOString() 
+        }]);
+      }
+      
+      await setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+      
+      // Перезагружаем подписи из PocketBase
+      await store.loadLeaseSignatures();
+      setLeaseSignaturesState(store.getLeaseSignatures());
+      
+    } catch (error) {
+      console.error('Ошибка сохранения подписи:', error);
+      alert('Ошибка сохранения подписи. Попробуйте еще раз.');
+    }
+    
     setSigningContract(null);
   };
 

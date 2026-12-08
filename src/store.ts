@@ -891,6 +891,337 @@ export async function logout(): Promise<void> {
   currentUserCache = null;
 }
 
+// ============ Lease Passports ============
+export interface LeasePassport {
+  id: string;
+  leaseId: string;
+  ownerId: string;
+  party: 'tenant' | 'owner';
+  series: string;
+  number: string;
+  issuedBy: string;
+  issueDate: string;
+  registrationAddress: string;
+  birthDate?: string;
+}
+
+let leasePassportsCache: LeasePassport[] = [];
+
+export function getLeasePassports(): LeasePassport[] {
+  return leasePassportsCache;
+}
+
+export async function loadLeasePassports(): Promise<LeasePassport[]> {
+  const records = await pb.collection('lease_passports').getFullList({ sort: '-created' });
+  leasePassportsCache = records.map(r => ({
+    id: r.id,
+    leaseId: r.lease,
+    ownerId: r.owner,
+    party: r.party,
+    series: r.series || '',
+    number: r.number || '',
+    issuedBy: r.issued_by || '',
+    issueDate: r.issue_date || '',
+    registrationAddress: r.registration_address || '',
+    birthDate: r.birth_date || '',
+  }));
+  return leasePassportsCache;
+}
+
+export async function createLeasePassport(passport: Omit<LeasePassport, 'id'>): Promise<LeasePassport> {
+  const record = await pb.collection('lease_passports').create({
+    lease: passport.leaseId,
+    owner: passport.ownerId,
+    party: passport.party,
+    series: passport.series,
+    number: passport.number,
+    issued_by: passport.issuedBy,
+    issue_date: passport.issueDate,
+    registration_address: passport.registrationAddress,
+    birth_date: passport.birthDate,
+  });
+  
+  const newPassport: LeasePassport = {
+    id: record.id,
+    leaseId: record.lease,
+    ownerId: record.owner,
+    party: record.party,
+    series: record.series || '',
+    number: record.number || '',
+    issuedBy: record.issued_by || '',
+    issueDate: record.issue_date || '',
+    registrationAddress: record.registration_address || '',
+    birthDate: record.birth_date || '',
+  };
+  
+  leasePassportsCache = [...leasePassportsCache, newPassport];
+  return newPassport;
+}
+
+export async function updateLeasePassport(id: string, updates: Partial<LeasePassport>): Promise<LeasePassport> {
+  const record = await pb.collection('lease_passports').update(id, {
+    lease: updates.leaseId,
+    owner: updates.ownerId,
+    party: updates.party,
+    series: updates.series,
+    number: updates.number,
+    issued_by: updates.issuedBy,
+    issue_date: updates.issueDate,
+    registration_address: updates.registrationAddress,
+    birth_date: updates.birthDate,
+  });
+  
+  const updatedPassport: LeasePassport = {
+    id: record.id,
+    leaseId: record.lease,
+    ownerId: record.owner,
+    party: record.party,
+    series: record.series || '',
+    number: record.number || '',
+    issuedBy: record.issued_by || '',
+    issueDate: record.issue_date || '',
+    registrationAddress: record.registration_address || '',
+    birthDate: record.birth_date || '',
+  };
+  
+  leasePassportsCache = leasePassportsCache.map(p => p.id === id ? updatedPassport : p);
+  return updatedPassport;
+}
+
+export async function deleteLeasePassport(id: string): Promise<void> {
+  await pb.collection('lease_passports').delete(id);
+  leasePassportsCache = leasePassportsCache.filter(p => p.id !== id);
+}
+
+// ============ Lease Signatures ============
+export interface LeaseSignature {
+  id: string;
+  leaseId: string;
+  ownerId: string;
+  party: 'tenant' | 'owner';
+  image: string; // URL файла
+  signedAt: string;
+  docHash?: string;
+  templateVersion?: string;
+}
+
+let leaseSignaturesCache: LeaseSignature[] = [];
+
+export function getLeaseSignatures(): LeaseSignature[] {
+  return leaseSignaturesCache;
+}
+
+export async function loadLeaseSignatures(): Promise<LeaseSignature[]> {
+  const records = await pb.collection('lease_signatures').getFullList({ sort: '-signed_at' });
+  leaseSignaturesCache = records.map(r => ({
+    id: r.id,
+    leaseId: r.lease,
+    ownerId: r.owner,
+    party: r.party,
+    image: r.image ? pb.files.getUrl(r, r.image) : '',
+    signedAt: r.signed_at,
+    docHash: r.doc_hash || '',
+    templateVersion: r.template_version || '',
+  }));
+  return leaseSignaturesCache;
+}
+
+export async function createLeaseSignature(
+  signature: Omit<LeaseSignature, 'id' | 'image'>,
+  imageFile: File
+): Promise<LeaseSignature> {
+  const formData = new FormData();
+  formData.append('lease', signature.leaseId);
+  formData.append('owner', signature.ownerId);
+  formData.append('party', signature.party);
+  formData.append('image', imageFile);
+  formData.append('signed_at', signature.signedAt);
+  if (signature.docHash) formData.append('doc_hash', signature.docHash);
+  if (signature.templateVersion) formData.append('template_version', signature.templateVersion);
+  
+  const record = await pb.collection('lease_signatures').create(formData);
+  
+  const newSignature: LeaseSignature = {
+    id: record.id,
+    leaseId: record.lease,
+    ownerId: record.owner,
+    party: record.party,
+    image: record.image ? pb.files.getUrl(record, record.image) : '',
+    signedAt: record.signed_at,
+    docHash: record.doc_hash || '',
+    templateVersion: record.template_version || '',
+  };
+  
+  leaseSignaturesCache = [...leaseSignaturesCache, newSignature];
+  return newSignature;
+}
+
+export async function deleteLeaseSignature(id: string): Promise<void> {
+  await pb.collection('lease_signatures').delete(id);
+  leaseSignaturesCache = leaseSignaturesCache.filter(s => s.id !== id);
+}
+
+// ============ Handover Acts ============
+export interface HandoverAct {
+  id: string;
+  leaseId: string;
+  ownerId: string;
+  date: string;
+  notes: string;
+}
+
+export interface HandoverItem {
+  id: string;
+  actId: string;
+  ownerId: string;
+  name: string;
+  category: 'furniture' | 'appliances' | 'other';
+  checked: boolean;
+  condition?: string;
+}
+
+let handoverActsCache: HandoverAct[] = [];
+let handoverItemsCache: HandoverItem[] = [];
+
+export function getHandoverActs(): HandoverAct[] {
+  return handoverActsCache;
+}
+
+export function getHandoverItems(): HandoverItem[] {
+  return handoverItemsCache;
+}
+
+export async function loadHandoverActs(): Promise<HandoverAct[]> {
+  const records = await pb.collection('handover_acts').getFullList({ sort: '-date' });
+  handoverActsCache = records.map(r => ({
+    id: r.id,
+    leaseId: r.lease,
+    ownerId: r.owner,
+    date: r.date,
+    notes: r.notes || '',
+  }));
+  return handoverActsCache;
+}
+
+export async function loadHandoverItems(): Promise<HandoverItem[]> {
+  const records = await pb.collection('handover_items').getFullList({ sort: '-created' });
+  handoverItemsCache = records.map(r => ({
+    id: r.id,
+    actId: r.act,
+    ownerId: r.owner,
+    name: r.name,
+    category: r.category,
+    checked: !!r.checked,
+    condition: r.condition || '',
+  }));
+  return handoverItemsCache;
+}
+
+export async function createHandoverAct(act: Omit<HandoverAct, 'id'>): Promise<HandoverAct> {
+  const record = await pb.collection('handover_acts').create({
+    lease: act.leaseId,
+    owner: act.ownerId,
+    date: act.date,
+    notes: act.notes,
+  });
+  
+  const newAct: HandoverAct = {
+    id: record.id,
+    leaseId: record.lease,
+    ownerId: record.owner,
+    date: record.date,
+    notes: record.notes || '',
+  };
+  
+  handoverActsCache = [...handoverActsCache, newAct];
+  return newAct;
+}
+
+export async function updateHandoverAct(id: string, updates: Partial<HandoverAct>): Promise<HandoverAct> {
+  const record = await pb.collection('handover_acts').update(id, {
+    lease: updates.leaseId,
+    owner: updates.ownerId,
+    date: updates.date,
+    notes: updates.notes,
+  });
+  
+  const updatedAct: HandoverAct = {
+    id: record.id,
+    leaseId: record.lease,
+    ownerId: record.owner,
+    date: record.date,
+    notes: record.notes || '',
+  };
+  
+  handoverActsCache = handoverActsCache.map(a => a.id === id ? updatedAct : a);
+  return updatedAct;
+}
+
+export async function deleteHandoverAct(id: string): Promise<void> {
+  // Сначала удаляем все предметы этого акта
+  const items = handoverItemsCache.filter(i => i.actId === id);
+  for (const item of items) {
+    await pb.collection('handover_items').delete(item.id);
+  }
+  handoverItemsCache = handoverItemsCache.filter(i => i.actId !== id);
+  
+  await pb.collection('handover_acts').delete(id);
+  handoverActsCache = handoverActsCache.filter(a => a.id !== id);
+}
+
+export async function createHandoverItem(item: Omit<HandoverItem, 'id'>): Promise<HandoverItem> {
+  const record = await pb.collection('handover_items').create({
+    act: item.actId,
+    owner: item.ownerId,
+    name: item.name,
+    category: item.category,
+    checked: item.checked,
+    condition: item.condition,
+  });
+  
+  const newItem: HandoverItem = {
+    id: record.id,
+    actId: record.act,
+    ownerId: record.owner,
+    name: record.name,
+    category: record.category,
+    checked: !!record.checked,
+    condition: record.condition || '',
+  };
+  
+  handoverItemsCache = [...handoverItemsCache, newItem];
+  return newItem;
+}
+
+export async function updateHandoverItem(id: string, updates: Partial<HandoverItem>): Promise<HandoverItem> {
+  const record = await pb.collection('handover_items').update(id, {
+    act: updates.actId,
+    owner: updates.ownerId,
+    name: updates.name,
+    category: updates.category,
+    checked: updates.checked,
+    condition: updates.condition,
+  });
+  
+  const updatedItem: HandoverItem = {
+    id: record.id,
+    actId: record.act,
+    ownerId: record.owner,
+    name: record.name,
+    category: record.category,
+    checked: !!record.checked,
+    condition: record.condition || '',
+  };
+  
+  handoverItemsCache = handoverItemsCache.map(i => i.id === id ? updatedItem : i);
+  return updatedItem;
+}
+
+export async function deleteHandoverItem(id: string): Promise<void> {
+  await pb.collection('handover_items').delete(id);
+  handoverItemsCache = handoverItemsCache.filter(i => i.id !== id);
+}
+
 // ============ Load All Data ============
 export async function loadAllData(): Promise<void> {
   await Promise.all([
@@ -905,5 +1236,9 @@ export async function loadAllData(): Promise<void> {
     loadManagementContracts(),
     loadContractTemplates(),
     loadCurrentUser(),
+    loadLeasePassports(),
+    loadLeaseSignatures(),
+    loadHandoverActs(),
+    loadHandoverItems(),
   ]);
 }

@@ -60,7 +60,7 @@ migrate((app) => {
       { name: 'owner', type: 'relation', required: true, options: { collectionId: ownersCollection.id, maxSelect: 1 } },
       { name: 'object', type: 'relation', required: true, options: { collectionId: objectsCollection.id, maxSelect: 1 } },
       { name: 'tenant', type: 'relation', required: true, options: { collectionId: tenantsCollection.id, maxSelect: 1 } },
-      { name: 'parent_lease', type: 'relation', options: { collectionId: 'leases', maxSelect: 1 } },
+      { name: 'parent_lease', type: 'relation', options: { collectionId: leasesCollection.id, maxSelect: 1 } },
       { name: 'rent_rate_kop', type: 'number', required: true },
       { name: 'deposit_kop', type: 'number' },
       { name: 'start_date', type: 'date', required: true },

@@ -12,8 +12,8 @@ migrate((app) => {
   const metersCollection = new Collection({
     name: 'meters',
     type: 'base',
-    listRule: '@request.auth.role = "manager" || owner = @request.auth.owner || @request.auth.id != ""',
-    viewRule: '@request.auth.role = "manager" || owner = @request.auth.owner || @request.auth.id != ""',
+    listRule: '@request.auth.role = "manager" || owner = @request.auth.owner',
+    viewRule: '@request.auth.role = "manager" || owner = @request.auth.owner',
     createRule: '@request.auth.role = "manager"',
     updateRule: '@request.auth.role = "manager"',
     deleteRule: '@request.auth.role = "manager"',
@@ -63,8 +63,8 @@ migrate((app) => {
   const utilityTariffsCollection = new Collection({
     name: 'utility_tariffs',
     type: 'base',
-    listRule: '@request.auth.id != ""',
-    viewRule: '@request.auth.id != ""',
+    listRule: '@request.auth.role = "manager" || @request.auth.owner != "" || @request.auth.tenant != ""',
+    viewRule: '@request.auth.role = "manager" || @request.auth.owner != "" || @request.auth.tenant != ""',
     createRule: '@request.auth.role = "manager"',
     updateRule: '@request.auth.role = "manager"',
     deleteRule: '@request.auth.role = "manager"',
