@@ -194,7 +194,7 @@ function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isO
   menuItems: { id: string; label: string; icon: any }[]; color: string; activeColor: string;
 }) {
   const handleClick = (tab: string) => { setActiveTab(tab); if (isMobile) onClose(); };
-  const roleLabel = currentUser.role === 'admin' ? 'Администратор' : currentUser.role === 'owner' ? 'Собственник' : 'Арендатор';
+  const roleLabel = currentUser.role === 'manager' ? 'Администратор' : currentUser.role === 'owner' ? 'Собственник' : 'Арендатор';
   const content = (
     <>
       <div className="flex items-center gap-2 mb-6 px-2">
@@ -227,6 +227,8 @@ function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isO
 }
 
 // ============ ADMIN MENU ============
+import ImportScreen from './components/ImportScreen';
+
 const adminMenu = [
   { id: 'dashboard', label: 'Обзор', icon: Home },
   { id: 'properties', label: 'Объекты', icon: Building2 },
@@ -238,6 +240,7 @@ const adminMenu = [
   { id: 'reminders', label: 'Напоминания', icon: Bell },
   { id: 'users', label: 'Пользователи', icon: Users },
   { id: 'settings', label: 'Тарифы', icon: TrendingUp },
+  { id: 'import', label: 'Импорт данных', icon: Upload },
 ];
 
 // ============ DASHBOARD ============
@@ -969,14 +972,14 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (u: User[]) =>
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium mb-1">Имя *</label><input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Роль</label><select value={form.role || 'tenant'} onChange={e => setForm({ ...form, role: e.target.value as User['role'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="tenant">Арендатор</option><option value="owner">Собственник</option><option value="admin">Администратор</option></select></div>
+            <div><label className="block text-sm font-medium mb-1">Роль</label><select value={form.role || 'tenant'} onChange={e => setForm({ ...form, role: e.target.value as User['role'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="tenant">Арендатор</option><option value="owner">Собственник</option><option value="manager">Администратор</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Логин *</label><input type="text" value={form.login || ''} onChange={e => setForm({ ...form, login: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Пароль *</label><input type="text" value={form.password || ''} onChange={e => setForm({ ...form, password: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
           <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Сохранить</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
         </div>
       )}
-      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">Имя</th><th className="px-4 py-3">Логин</th><th className="px-4 py-3">Роль</th><th className="px-4 py-3"></th></tr></thead><tbody>{users.map(u => (<tr key={u.id} className="border-t"><td className="px-4 py-3 font-medium">{u.name}</td><td className="px-4 py-3 text-sm">{u.login}</td><td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${u.role === 'admin' ? 'bg-blue-100 text-blue-700' : u.role === 'owner' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{u.role === 'admin' ? 'Админ' : u.role === 'owner' ? 'Собств.' : 'Аренд.'}</span></td><td className="px-4 py-3"><button onClick={() => { if (u.id !== 'admin-001' && confirm('Удалить?')) setUsers(users.filter(x => x.id !== u.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>))}</tbody></table></div>
+      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">Имя</th><th className="px-4 py-3">Логин</th><th className="px-4 py-3">Роль</th><th className="px-4 py-3"></th></tr></thead><tbody>{users.map(u => (<tr key={u.id} className="border-t"><td className="px-4 py-3 font-medium">{u.name}</td><td className="px-4 py-3 text-sm">{u.login}</td><td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${u.role === 'manager' ? 'bg-blue-100 text-blue-700' : u.role === 'owner' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{u.role === 'manager' ? 'Админ' : u.role === 'owner' ? 'Собств.' : 'Аренд.'}</span></td><td className="px-4 py-3"><button onClick={() => { if (confirm('Удалить пользователя?')) setUsers(users.filter(x => x.id !== u.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>))}</tbody></table></div>
     </div>
   );
 }
@@ -1629,6 +1632,7 @@ export default function App() {
   const [users, setUsersState] = useState<User[]>([]);
   const [owners, setOwnersState] = useState<Owner[]>([]);
   const [managementContracts, setManagementContractsState] = useState<ManagementContract[]>([]);
+  const [contractTemplates, setContractTemplatesState] = useState<ContractTemplate[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -1670,14 +1674,15 @@ export default function App() {
   const setUsers = async (u: User[]) => { setUsersState(u); await store.saveUsers(u); };
   const setOwners = async (o: Owner[]) => { setOwnersState(o); await store.saveOwners(o); };
   const setManagementContracts = async (c: ManagementContract[]) => { setManagementContractsState(c); await store.saveManagementContracts(c); };
+  const setContractTemplates = async (t: ContractTemplate[]) => { setContractTemplatesState(t); await store.saveContractTemplates(t); };
 
   const handleLogin = (user: User) => {
     setCurrentUserState(user); store.setCurrentUser(user);
-    if (user.role === 'admin') setActiveTab('dashboard');
+    if (user.role === 'manager') setActiveTab('dashboard');
     else if (user.role === 'owner') setActiveTab('owner-dashboard');
     else setActiveTab('tenant-dashboard');
   };
-  const handleLogout = () => { setCurrentUserState(null); store.setCurrentUser(null); };
+  const handleLogout = async () => { await store.logout(); setCurrentUserState(null); };
 
   const handleSign = (contract: Contract, role: 'tenant' | 'owner') => setSigningContract({ contract, role });
   const handleRenew = (contract: Contract, role: 'tenant' | 'owner') => setRenewalConfirm({ contract, role });
@@ -1745,11 +1750,11 @@ export default function App() {
 
   if (!currentUser) return <LoginPage onLogin={handleLogin} />;
 
-  const sidebarColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
-  const activeColor = currentUser.role === 'admin' ? 'bg-blue-600' : currentUser.role === 'owner' ? 'bg-amber-600' : 'bg-emerald-600';
-  const headerColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+  const sidebarColor = currentUser.role === 'manager' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+  const activeColor = currentUser.role === 'manager' ? 'bg-blue-600' : currentUser.role === 'owner' ? 'bg-amber-600' : 'bg-emerald-600';
+  const headerColor = currentUser.role === 'manager' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
 
-  const menu = currentUser.role === 'admin' ? adminMenu :
+  const menu = currentUser.role === 'manager' ? adminMenu :
     currentUser.role === 'owner' ? [
       { id: 'owner-dashboard', label: 'Мои объекты', icon: Home },
       { id: 'owner-contracts', label: 'Договоры', icon: FileText },
@@ -1765,7 +1770,7 @@ export default function App() {
     ];
 
   const renderContent = () => {
-    if (currentUser.role === 'admin') {
+    if (currentUser.role === 'manager') {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
@@ -1777,6 +1782,7 @@ export default function App() {
         case 'reminders': return <RemindersTab reminders={reminders} setReminders={setReminders} properties={properties} />;
         case 'users': return <UsersTab users={users} setUsers={setUsers} />;
         case 'settings': return <SettingsTab utilityRates={utilityRates} setUtilityRates={setUtilityRates} />;
+        case 'import': return <ImportScreen />;
         default: return null;
       }
     } else if (currentUser.role === 'owner') {
