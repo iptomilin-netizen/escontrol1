@@ -1,188 +1,909 @@
-import { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate } from './types';
+import pb from './lib/pb';
+import type { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate } from './types';
 
-const STORAGE_KEYS = {
-  properties: 'pm_properties',
-  tenants: 'pm_tenants',
-  contracts: 'pm_contracts',
-  meterReadings: 'pm_meter_readings',
-  reminders: 'pm_reminders',
-  utilityRates: 'pm_utility_rates',
-  users: 'pm_users',
-  currentUser: 'pm_current_user',
-  owners: 'pm_owners',
-  managementContracts: 'pm_management_contracts',
-  contractTemplates: 'pm_contract_templates',
-};
+// Кэш данных в памяти
+let propertiesCache: Property[] = [];
+let tenantsCache: Tenant[] = [];
+let contractsCache: Contract[] = [];
+let meterReadingsCache: MeterReading[] = [];
+let remindersCache: Reminder[] = [];
+let utilityRatesCache: UtilityRates = { water_cold: 45.50, water_hot: 220.00, electricity: 7.50, gas: 7.80 };
+let usersCache: User[] = [];
+let ownersCache: Owner[] = [];
+let managementContractsCache: ManagementContract[] = [];
+let contractTemplatesCache: ContractTemplate[] = [];
+let currentUserCache: User | null = null;
 
-function getItem<T>(key: string, defaultValue: T): T {
-  const item = localStorage.getItem(key);
-  if (item) {
-    return JSON.parse(item);
-  }
-  return defaultValue;
+// ============ Properties (objects) ============
+export function getProperties(): Property[] {
+  return propertiesCache;
 }
 
-function setItem<T>(key: string, value: T): void {
-  localStorage.setItem(key, JSON.stringify(value));
+export async function loadProperties(): Promise<Property[]> {
+  const records = await pb.collection('objects').getFullList({ sort: '-created' });
+  propertiesCache = records.map(r => ({
+    id: r.id,
+    name: r.name,
+    address: r.address,
+    type: r.type,
+    area: r.area || 0,
+    rooms: r.rooms || 1,
+    ownerId: r.owner,
+    notes: r.notes || '',
+    createdAt: r.created,
+  }));
+  return propertiesCache;
 }
 
-// Properties
-export const getProperties = (): Property[] => getItem(STORAGE_KEYS.properties, []);
-export const saveProperties = (properties: Property[]) => setItem(STORAGE_KEYS.properties, properties);
+export async function createProperty(property: Omit<Property, 'id' | 'createdAt'>): Promise<Property> {
+  const record = await pb.collection('objects').create({
+    name: property.name,
+    address: property.address,
+    type: property.type,
+    area: property.area,
+    rooms: property.rooms,
+    owner: property.ownerId,
+    notes: property.notes,
+  });
+  
+  const newProperty: Property = {
+    id: record.id,
+    name: record.name,
+    address: record.address,
+    type: record.type,
+    area: record.area || 0,
+    rooms: record.rooms || 1,
+    ownerId: record.owner,
+    notes: record.notes || '',
+    createdAt: record.created,
+  };
+  
+  propertiesCache = [...propertiesCache, newProperty];
+  return newProperty;
+}
 
-// Tenants
-export const getTenants = (): Tenant[] => getItem(STORAGE_KEYS.tenants, []);
-export const saveTenants = (tenants: Tenant[]) => setItem(STORAGE_KEYS.tenants, tenants);
+export async function updateProperty(id: string, updates: Partial<Property>): Promise<Property> {
+  const record = await pb.collection('objects').update(id, {
+    name: updates.name,
+    address: updates.address,
+    type: updates.type,
+    area: updates.area,
+    rooms: updates.rooms,
+    owner: updates.ownerId,
+    notes: updates.notes,
+  });
+  
+  const updatedProperty: Property = {
+    id: record.id,
+    name: record.name,
+    address: record.address,
+    type: record.type,
+    area: record.area || 0,
+    rooms: record.rooms || 1,
+    ownerId: record.owner,
+    notes: record.notes || '',
+    createdAt: record.created,
+  };
+  
+  propertiesCache = propertiesCache.map(p => p.id === id ? updatedProperty : p);
+  return updatedProperty;
+}
 
-// Contracts
-export const getContracts = (): Contract[] => getItem(STORAGE_KEYS.contracts, []);
-export const saveContracts = (contracts: Contract[]) => setItem(STORAGE_KEYS.contracts, contracts);
+export async function deleteProperty(id: string): Promise<void> {
+  await pb.collection('objects').delete(id);
+  propertiesCache = propertiesCache.filter(p => p.id !== id);
+}
 
-// Meter Readings
-export const getMeterReadings = (): MeterReading[] => getItem(STORAGE_KEYS.meterReadings, []);
-export const saveMeterReadings = (readings: MeterReading[]) => setItem(STORAGE_KEYS.meterReadings, readings);
+// ============ Tenants ============
+export function getTenants(): Tenant[] {
+  return tenantsCache;
+}
 
-// Reminders
-export const getReminders = (): Reminder[] => getItem(STORAGE_KEYS.reminders, []);
-export const saveReminders = (reminders: Reminder[]) => setItem(STORAGE_KEYS.reminders, reminders);
+export async function loadTenants(): Promise<Tenant[]> {
+  const records = await pb.collection('tenants').getFullList({ sort: '-created' });
+  tenantsCache = records.map(r => ({
+    id: r.id,
+    name: r.full_name,
+    phone: r.phone || '',
+    email: r.email || '',
+    userId: r.user_id,
+    pdnConsent: !!r.pdn_consent_at,
+    pdnConsentDate: r.pdn_consent_at,
+  }));
+  return tenantsCache;
+}
 
-// Utility Rates
-export const getUtilityRates = (): UtilityRates => getItem(STORAGE_KEYS.utilityRates, {
-  water_cold: 45.50,
-  water_hot: 220.00,
-  electricity: 7.50,
-  gas: 7.80,
-});
-export const saveUtilityRates = (rates: UtilityRates) => setItem(STORAGE_KEYS.utilityRates, rates);
+export async function createTenant(tenant: Omit<Tenant, 'id'>): Promise<Tenant> {
+  const record = await pb.collection('tenants').create({
+    full_name: tenant.name,
+    phone: tenant.phone,
+    email: tenant.email,
+    user_id: tenant.userId,
+    pdn_consent_at: tenant.pdnConsentDate,
+  });
+  
+  const newTenant: Tenant = {
+    id: record.id,
+    name: record.full_name,
+    phone: record.phone || '',
+    email: record.email || '',
+    userId: record.user_id,
+    pdnConsent: !!record.pdn_consent_at,
+    pdnConsentDate: record.pdn_consent_at,
+  };
+  
+  tenantsCache = [...tenantsCache, newTenant];
+  return newTenant;
+}
 
-// Users
-export const getUsers = (): User[] => {
-  const users = getItem<User[]>(STORAGE_KEYS.users, []);
-  // Создаём админа по умолчанию, если пользователей нет
-  if (users.length === 0) {
-    const defaultAdmin: User = {
-      id: 'admin-001',
-      login: 'admin',
-      password: 'admin',
-      role: 'admin',
-      name: 'Администратор',
-      createdAt: new Date().toISOString(),
+export async function updateTenant(id: string, updates: Partial<Tenant>): Promise<Tenant> {
+  const record = await pb.collection('tenants').update(id, {
+    full_name: updates.name,
+    phone: updates.phone,
+    email: updates.email,
+    user_id: updates.userId,
+    pdn_consent_at: updates.pdnConsentDate,
+  });
+  
+  const updatedTenant: Tenant = {
+    id: record.id,
+    name: record.full_name,
+    phone: record.phone || '',
+    email: record.email || '',
+    userId: record.user_id,
+    pdnConsent: !!record.pdn_consent_at,
+    pdnConsentDate: record.pdn_consent_at,
+  };
+  
+  tenantsCache = tenantsCache.map(t => t.id === id ? updatedTenant : t);
+  return updatedTenant;
+}
+
+export async function deleteTenant(id: string): Promise<void> {
+  await pb.collection('tenants').delete(id);
+  tenantsCache = tenantsCache.filter(t => t.id !== id);
+}
+
+// ============ Contracts (leases) ============
+export function getContracts(): Contract[] {
+  return contractsCache;
+}
+
+export async function loadContracts(): Promise<Contract[]> {
+  const records = await pb.collection('leases').getFullList({ sort: '-created' });
+  contractsCache = records.map(r => ({
+    id: r.id,
+    propertyId: r.object,
+    tenantId: r.tenant,
+    ownerId: r.owner,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    rentAmount: Math.round((r.rent_rate_kop || 0) / 100),
+    deposit: Math.round((r.deposit_kop || 0) / 100),
+    status: r.status,
+    notes: r.notes || '',
+    createdAt: r.created,
+    contractTerms: r.terms || [],
+    tenantPdnConsent: !!r.tenant_pdn_consent,
+    tenantPdnConsentDate: r.tenant_pdn_consent_date,
+    ownerPdnConsent: !!r.owner_pdn_consent,
+    ownerPdnConsentDate: r.owner_pdn_consent_date,
+    renewalTenantConfirmed: !!r.renewal_tenant_confirmed,
+    renewalOwnerConfirmed: !!r.renewal_owner_confirmed,
+    templateId: r.template_id,
+  }));
+  return contractsCache;
+}
+
+export async function createContract(contract: Omit<Contract, 'id' | 'createdAt'>): Promise<Contract> {
+  const record = await pb.collection('leases').create({
+    owner: contract.ownerId,
+    object: contract.propertyId,
+    tenant: contract.tenantId,
+    start_date: contract.startDate,
+    end_date: contract.endDate,
+    rent_rate_kop: Math.round(contract.rentAmount * 100),
+    deposit_kop: Math.round(contract.deposit * 100),
+    status: contract.status,
+    notes: contract.notes,
+    terms: contract.contractTerms,
+    tenant_pdn_consent: contract.tenantPdnConsent,
+    tenant_pdn_consent_date: contract.tenantPdnConsentDate,
+    owner_pdn_consent: contract.ownerPdnConsent,
+    owner_pdn_consent_date: contract.ownerPdnConsentDate,
+    renewal_tenant_confirmed: contract.renewalTenantConfirmed,
+    renewal_owner_confirmed: contract.renewalOwnerConfirmed,
+    template_id: contract.templateId,
+  });
+  
+  const newContract: Contract = {
+    id: record.id,
+    propertyId: record.object,
+    tenantId: record.tenant,
+    ownerId: record.owner,
+    startDate: record.start_date,
+    endDate: record.end_date,
+    rentAmount: Math.round((record.rent_rate_kop || 0) / 100),
+    deposit: Math.round((record.deposit_kop || 0) / 100),
+    status: record.status,
+    notes: record.notes || '',
+    createdAt: record.created,
+    contractTerms: record.terms || [],
+    tenantPdnConsent: !!record.tenant_pdn_consent,
+    tenantPdnConsentDate: record.tenant_pdn_consent_date,
+    ownerPdnConsent: !!record.owner_pdn_consent,
+    ownerPdnConsentDate: record.owner_pdn_consent_date,
+    renewalTenantConfirmed: !!record.renewal_tenant_confirmed,
+    renewalOwnerConfirmed: !!record.renewal_owner_confirmed,
+    templateId: record.template_id,
+  };
+  
+  contractsCache = [...contractsCache, newContract];
+  return newContract;
+}
+
+export async function updateContract(id: string, updates: Partial<Contract>): Promise<Contract> {
+  const record = await pb.collection('leases').update(id, {
+    owner: updates.ownerId,
+    object: updates.propertyId,
+    tenant: updates.tenantId,
+    start_date: updates.startDate,
+    end_date: updates.endDate,
+    rent_rate_kop: updates.rentAmount ? Math.round(updates.rentAmount * 100) : undefined,
+    deposit_kop: updates.deposit ? Math.round(updates.deposit * 100) : undefined,
+    status: updates.status,
+    notes: updates.notes,
+    terms: updates.contractTerms,
+    tenant_pdn_consent: updates.tenantPdnConsent,
+    tenant_pdn_consent_date: updates.tenantPdnConsentDate,
+    owner_pdn_consent: updates.ownerPdnConsent,
+    owner_pdn_consent_date: updates.ownerPdnConsentDate,
+    renewal_tenant_confirmed: updates.renewalTenantConfirmed,
+    renewal_owner_confirmed: updates.renewalOwnerConfirmed,
+    template_id: updates.templateId,
+  });
+  
+  const updatedContract: Contract = {
+    id: record.id,
+    propertyId: record.object,
+    tenantId: record.tenant,
+    ownerId: record.owner,
+    startDate: record.start_date,
+    endDate: record.end_date,
+    rentAmount: Math.round((record.rent_rate_kop || 0) / 100),
+    deposit: Math.round((record.deposit_kop || 0) / 100),
+    status: record.status,
+    notes: record.notes || '',
+    createdAt: record.created,
+    contractTerms: record.terms || [],
+    tenantPdnConsent: !!record.tenant_pdn_consent,
+    tenantPdnConsentDate: record.tenant_pdn_consent_date,
+    ownerPdnConsent: !!record.owner_pdn_consent,
+    ownerPdnConsentDate: record.owner_pdn_consent_date,
+    renewalTenantConfirmed: !!record.renewal_tenant_confirmed,
+    renewalOwnerConfirmed: !!record.renewal_owner_confirmed,
+    templateId: record.template_id,
+  };
+  
+  contractsCache = contractsCache.map(c => c.id === id ? updatedContract : c);
+  return updatedContract;
+}
+
+export async function deleteContract(id: string): Promise<void> {
+  await pb.collection('leases').delete(id);
+  contractsCache = contractsCache.filter(c => c.id !== id);
+}
+
+// ============ Meter Readings ============
+export function getMeterReadings(): MeterReading[] {
+  return meterReadingsCache;
+}
+
+export async function loadMeterReadings(): Promise<MeterReading[]> {
+  const records = await pb.collection('meter_readings').getFullList({ sort: '-period' });
+  meterReadingsCache = records.map(r => ({
+    id: r.id,
+    propertyId: r.object,
+    type: r.type,
+    previousValue: r.previous_value || 0,
+    currentValue: r.value,
+    date: r.period,
+    tariff: Math.round((r.tariff_kop || 0) / 100),
+    totalAmount: Math.round((r.total_kop || 0) / 100),
+  }));
+  return meterReadingsCache;
+}
+
+export async function createMeterReading(reading: Omit<MeterReading, 'id'>): Promise<MeterReading> {
+  const record = await pb.collection('meter_readings').create({
+    object: reading.propertyId,
+    type: reading.type,
+    previous_value: reading.previousValue,
+    value: reading.currentValue,
+    period: reading.date,
+    tariff_kop: Math.round(reading.tariff * 100),
+    total_kop: Math.round(reading.totalAmount * 100),
+  });
+  
+  const newReading: MeterReading = {
+    id: record.id,
+    propertyId: record.object,
+    type: record.type,
+    previousValue: record.previous_value || 0,
+    currentValue: record.value,
+    date: record.period,
+    tariff: Math.round((record.tariff_kop || 0) / 100),
+    totalAmount: Math.round((record.total_kop || 0) / 100),
+  };
+  
+  meterReadingsCache = [...meterReadingsCache, newReading];
+  return newReading;
+}
+
+export async function updateMeterReading(id: string, updates: Partial<MeterReading>): Promise<MeterReading> {
+  const record = await pb.collection('meter_readings').update(id, {
+    object: updates.propertyId,
+    type: updates.type,
+    previous_value: updates.previousValue,
+    value: updates.currentValue,
+    period: updates.date,
+    tariff_kop: updates.tariff ? Math.round(updates.tariff * 100) : undefined,
+    total_kop: updates.totalAmount ? Math.round(updates.totalAmount * 100) : undefined,
+  });
+  
+  const updatedReading: MeterReading = {
+    id: record.id,
+    propertyId: record.object,
+    type: record.type,
+    previousValue: record.previous_value || 0,
+    currentValue: record.value,
+    date: record.period,
+    tariff: Math.round((record.tariff_kop || 0) / 100),
+    totalAmount: Math.round((record.total_kop || 0) / 100),
+  };
+  
+  meterReadingsCache = meterReadingsCache.map(r => r.id === id ? updatedReading : r);
+  return updatedReading;
+}
+
+export async function deleteMeterReading(id: string): Promise<void> {
+  await pb.collection('meter_readings').delete(id);
+  meterReadingsCache = meterReadingsCache.filter(r => r.id !== id);
+}
+
+// ============ Reminders ============
+export function getReminders(): Reminder[] {
+  return remindersCache;
+}
+
+export async function loadReminders(): Promise<Reminder[]> {
+  const records = await pb.collection('reminders').getFullList({ sort: 'due_date' });
+  remindersCache = records.map(r => ({
+    id: r.id,
+    type: r.type,
+    propertyId: r.object,
+    contractId: r.lease,
+    title: r.title,
+    description: r.description || '',
+    dueDate: r.due_date,
+    isCompleted: !!r.is_completed,
+    createdAt: r.created,
+    targetUserId: r.target_user,
+  }));
+  return remindersCache;
+}
+
+export async function createReminder(reminder: Omit<Reminder, 'id' | 'createdAt'>): Promise<Reminder> {
+  const record = await pb.collection('reminders').create({
+    type: reminder.type,
+    object: reminder.propertyId,
+    lease: reminder.contractId,
+    title: reminder.title,
+    description: reminder.description,
+    due_date: reminder.dueDate,
+    is_completed: reminder.isCompleted,
+    target_user: reminder.targetUserId,
+  });
+  
+  const newReminder: Reminder = {
+    id: record.id,
+    type: record.type,
+    propertyId: record.object,
+    contractId: record.lease,
+    title: record.title,
+    description: record.description || '',
+    dueDate: record.due_date,
+    isCompleted: !!record.is_completed,
+    createdAt: record.created,
+    targetUserId: record.target_user,
+  };
+  
+  remindersCache = [...remindersCache, newReminder];
+  return newReminder;
+}
+
+export async function updateReminder(id: string, updates: Partial<Reminder>): Promise<Reminder> {
+  const record = await pb.collection('reminders').update(id, {
+    type: updates.type,
+    object: updates.propertyId,
+    lease: updates.contractId,
+    title: updates.title,
+    description: updates.description,
+    due_date: updates.dueDate,
+    is_completed: updates.isCompleted,
+    target_user: updates.targetUserId,
+  });
+  
+  const updatedReminder: Reminder = {
+    id: record.id,
+    type: record.type,
+    propertyId: record.object,
+    contractId: record.lease,
+    title: record.title,
+    description: record.description || '',
+    dueDate: record.due_date,
+    isCompleted: !!record.is_completed,
+    createdAt: record.created,
+    targetUserId: record.target_user,
+  };
+  
+  remindersCache = remindersCache.map(r => r.id === id ? updatedReminder : r);
+  return updatedReminder;
+}
+
+export async function deleteReminder(id: string): Promise<void> {
+  await pb.collection('reminders').delete(id);
+  remindersCache = remindersCache.filter(r => r.id !== id);
+}
+
+// ============ Utility Rates ============
+export function getUtilityRates(): UtilityRates {
+  return utilityRatesCache;
+}
+
+export async function loadUtilityRates(): Promise<UtilityRates> {
+  try {
+    const records = await pb.collection('utility_tariffs').getFullList({ sort: '-valid_from' });
+    const latest = records.reduce((acc, r) => {
+      if (!acc[r.service] || new Date(r.valid_from) > new Date(acc[r.service].valid_from)) {
+        acc[r.service] = r;
+      }
+      return acc;
+    }, {} as Record<string, any>);
+
+    utilityRatesCache = {
+      water_cold: latest.water_cold ? Math.round(latest.water_cold.rate_kop / 100) : 45.50,
+      water_hot: latest.water_hot ? Math.round(latest.water_hot.rate_kop / 100) : 220.00,
+      electricity: latest.electricity ? Math.round(latest.electricity.rate_kop / 100) : 7.50,
+      gas: latest.gas ? Math.round(latest.gas.rate_kop / 100) : 7.80,
     };
-    setItem(STORAGE_KEYS.users, [defaultAdmin]);
-    return [defaultAdmin];
+  } catch (e) {
+    utilityRatesCache = { water_cold: 45.50, water_hot: 220.00, electricity: 7.50, gas: 7.80 };
   }
-  return users;
-};
-export const saveUsers = (users: User[]) => setItem(STORAGE_KEYS.users, users);
+  return utilityRatesCache;
+}
 
-// Current user session
-export const getCurrentUser = (): User | null => getItem<User | null>(STORAGE_KEYS.currentUser, null);
-export const setCurrentUser = (user: User | null) => {
+export async function saveUtilityRates(rates: UtilityRates): Promise<void> {
+  utilityRatesCache = rates;
+  const services = [
+    { service: 'water_cold', rate: rates.water_cold },
+    { service: 'water_hot', rate: rates.water_hot },
+    { service: 'electricity', rate: rates.electricity },
+    { service: 'gas', rate: rates.gas },
+  ];
+
+  for (const s of services) {
+    await pb.collection('utility_tariffs').create({
+      service: s.service,
+      rate_kop: Math.round(s.rate * 100),
+      valid_from: new Date().toISOString().split('T')[0],
+    });
+  }
+}
+
+// ============ Users ============
+export function getUsers(): User[] {
+  return usersCache;
+}
+
+export async function loadUsers(): Promise<User[]> {
+  try {
+    const records = await pb.collection('users').getFullList({ sort: '-created' });
+    usersCache = records.map(r => ({
+      id: r.id,
+      login: r.email,
+      password: '',
+      role: r.role,
+      tenantId: r.tenant,
+      ownerId: r.owner,
+      name: r.full_name || r.email,
+      createdAt: r.created,
+    }));
+  } catch (e) {
+    usersCache = [];
+  }
+  return usersCache;
+}
+
+export async function createUser(user: Omit<User, 'id' | 'createdAt'>): Promise<User> {
+  const record = await pb.collection('users').create({
+    email: user.login,
+    password: user.password,
+    passwordConfirm: user.password,
+    role: user.role,
+    tenant: user.tenantId,
+    owner: user.ownerId,
+    full_name: user.name,
+  });
+  
+  const newUser: User = {
+    id: record.id,
+    login: record.email,
+    password: '',
+    role: record.role,
+    tenantId: record.tenant,
+    ownerId: record.owner,
+    name: record.full_name || record.email,
+    createdAt: record.created,
+  };
+  
+  usersCache = [...usersCache, newUser];
+  return newUser;
+}
+
+export async function updateUser(id: string, updates: Partial<User>): Promise<User> {
+  const record = await pb.collection('users').update(id, {
+    email: updates.login,
+    role: updates.role,
+    tenant: updates.tenantId,
+    owner: updates.ownerId,
+    full_name: updates.name,
+  });
+  
+  const updatedUser: User = {
+    id: record.id,
+    login: record.email,
+    password: '',
+    role: record.role,
+    tenantId: record.tenant,
+    ownerId: record.owner,
+    name: record.full_name || record.email,
+    createdAt: record.created,
+  };
+  
+  usersCache = usersCache.map(u => u.id === id ? updatedUser : u);
+  return updatedUser;
+}
+
+export async function deleteUser(id: string): Promise<void> {
+  await pb.collection('users').delete(id);
+  usersCache = usersCache.filter(u => u.id !== id);
+}
+
+// ============ Owners ============
+export function getOwners(): Owner[] {
+  return ownersCache;
+}
+
+export async function loadOwners(): Promise<Owner[]> {
+  const records = await pb.collection('owners').getFullList({ sort: '-created' });
+  ownersCache = records.map(r => ({
+    id: r.id,
+    fullName: r.full_name,
+    phone: r.phone || '',
+    email: r.email || '',
+    passportSeries: r.passport_series || '',
+    passportNumber: r.passport_number || '',
+    passportIssuedBy: r.passport_issued_by || '',
+    passportDate: r.passport_date || '',
+    registrationAddress: r.registration_address || '',
+    userId: r.user_id,
+    pdnConsent: !!r.pdn_consent_at,
+    pdnConsentDate: r.pdn_consent_at,
+    createdAt: r.created,
+  }));
+  return ownersCache;
+}
+
+export async function createOwner(owner: Omit<Owner, 'id' | 'createdAt'>): Promise<Owner> {
+  const record = await pb.collection('owners').create({
+    full_name: owner.fullName,
+    phone: owner.phone,
+    email: owner.email,
+    passport_series: owner.passportSeries,
+    passport_number: owner.passportNumber,
+    passport_issued_by: owner.passportIssuedBy,
+    passport_date: owner.passportDate,
+    registration_address: owner.registrationAddress,
+    user_id: owner.userId,
+    pdn_consent_at: owner.pdnConsentDate,
+  });
+  
+  const newOwner: Owner = {
+    id: record.id,
+    fullName: record.full_name,
+    phone: record.phone || '',
+    email: record.email || '',
+    passportSeries: record.passport_series || '',
+    passportNumber: record.passport_number || '',
+    passportIssuedBy: record.passport_issued_by || '',
+    passportDate: record.passport_date || '',
+    registrationAddress: record.registration_address || '',
+    userId: record.user_id,
+    pdnConsent: !!record.pdn_consent_at,
+    pdnConsentDate: record.pdn_consent_at,
+    createdAt: record.created,
+  };
+  
+  ownersCache = [...ownersCache, newOwner];
+  return newOwner;
+}
+
+export async function updateOwner(id: string, updates: Partial<Owner>): Promise<Owner> {
+  const record = await pb.collection('owners').update(id, {
+    full_name: updates.fullName,
+    phone: updates.phone,
+    email: updates.email,
+    passport_series: updates.passportSeries,
+    passport_number: updates.passportNumber,
+    passport_issued_by: updates.passportIssuedBy,
+    passport_date: updates.passportDate,
+    registration_address: updates.registrationAddress,
+    user_id: updates.userId,
+    pdn_consent_at: updates.pdnConsentDate,
+  });
+  
+  const updatedOwner: Owner = {
+    id: record.id,
+    fullName: record.full_name,
+    phone: record.phone || '',
+    email: record.email || '',
+    passportSeries: record.passport_series || '',
+    passportNumber: record.passport_number || '',
+    passportIssuedBy: record.passport_issued_by || '',
+    passportDate: record.passport_date || '',
+    registrationAddress: record.registration_address || '',
+    userId: record.user_id,
+    pdnConsent: !!record.pdn_consent_at,
+    pdnConsentDate: record.pdn_consent_at,
+    createdAt: record.created,
+  };
+  
+  ownersCache = ownersCache.map(o => o.id === id ? updatedOwner : o);
+  return updatedOwner;
+}
+
+export async function deleteOwner(id: string): Promise<void> {
+  await pb.collection('owners').delete(id);
+  ownersCache = ownersCache.filter(o => o.id !== id);
+}
+
+// ============ Management Contracts ============
+export function getManagementContracts(): ManagementContract[] {
+  return managementContractsCache;
+}
+
+export async function loadManagementContracts(): Promise<ManagementContract[]> {
+  const records = await pb.collection('owner_contracts').getFullList({ sort: '-created' });
+  managementContractsCache = records.map(r => ({
+    id: r.id,
+    ownerId: r.owner,
+    propertyId: r.object || '',
+    startDate: r.date_from,
+    endDate: r.date_to,
+    commissionPercent: r.commission_percent || 10,
+    fixedFee: r.fixed_fee_kop ? Math.round(r.fixed_fee_kop / 100) : undefined,
+    responsibilities: r.responsibilities || [],
+    status: r.status,
+    notes: r.notes || '',
+    createdAt: r.created,
+  }));
+  return managementContractsCache;
+}
+
+export async function createManagementContract(contract: Omit<ManagementContract, 'id' | 'createdAt'>): Promise<ManagementContract> {
+  const record = await pb.collection('owner_contracts').create({
+    owner: contract.ownerId,
+    object: contract.propertyId,
+    date_from: contract.startDate,
+    date_to: contract.endDate,
+    commission_percent: contract.commissionPercent,
+    fixed_fee_kop: contract.fixedFee ? Math.round(contract.fixedFee * 100) : 0,
+    responsibilities: contract.responsibilities,
+    status: contract.status,
+    notes: contract.notes,
+  });
+  
+  const newContract: ManagementContract = {
+    id: record.id,
+    ownerId: record.owner,
+    propertyId: record.object || '',
+    startDate: record.date_from,
+    endDate: record.date_to,
+    commissionPercent: record.commission_percent || 10,
+    fixedFee: record.fixed_fee_kop ? Math.round(record.fixed_fee_kop / 100) : undefined,
+    responsibilities: record.responsibilities || [],
+    status: record.status,
+    notes: record.notes || '',
+    createdAt: record.created,
+  };
+  
+  managementContractsCache = [...managementContractsCache, newContract];
+  return newContract;
+}
+
+export async function updateManagementContract(id: string, updates: Partial<ManagementContract>): Promise<ManagementContract> {
+  const record = await pb.collection('owner_contracts').update(id, {
+    owner: updates.ownerId,
+    object: updates.propertyId,
+    date_from: updates.startDate,
+    date_to: updates.endDate,
+    commission_percent: updates.commissionPercent,
+    fixed_fee_kop: updates.fixedFee ? Math.round(updates.fixedFee * 100) : 0,
+    responsibilities: updates.responsibilities,
+    status: updates.status,
+    notes: updates.notes,
+  });
+  
+  const updatedContract: ManagementContract = {
+    id: record.id,
+    ownerId: record.owner,
+    propertyId: record.object || '',
+    startDate: record.date_from,
+    endDate: record.date_to,
+    commissionPercent: record.commission_percent || 10,
+    fixedFee: record.fixed_fee_kop ? Math.round(record.fixed_fee_kop / 100) : undefined,
+    responsibilities: record.responsibilities || [],
+    status: record.status,
+    notes: record.notes || '',
+    createdAt: record.created,
+  };
+  
+  managementContractsCache = managementContractsCache.map(c => c.id === id ? updatedContract : c);
+  return updatedContract;
+}
+
+export async function deleteManagementContract(id: string): Promise<void> {
+  await pb.collection('owner_contracts').delete(id);
+  managementContractsCache = managementContractsCache.filter(c => c.id !== id);
+}
+
+// ============ Contract Templates ============
+export function getContractTemplates(): ContractTemplate[] {
+  return contractTemplatesCache;
+}
+
+export async function loadContractTemplates(): Promise<ContractTemplate[]> {
+  try {
+    const records = await pb.collection('contract_templates').getFullList({ sort: '-created' });
+    contractTemplatesCache = records.map(r => ({
+      id: r.id,
+      name: r.name,
+      propertyType: r.property_type,
+      clauses: r.clauses || [],
+      specialConditions: r.special_conditions || [],
+      createdAt: r.created,
+    }));
+  } catch (e) {
+    contractTemplatesCache = [];
+  }
+  return contractTemplatesCache;
+}
+
+export async function createContractTemplate(template: Omit<ContractTemplate, 'id' | 'createdAt'>): Promise<ContractTemplate> {
+  const record = await pb.collection('contract_templates').create({
+    name: template.name,
+    property_type: template.propertyType,
+    clauses: template.clauses,
+    special_conditions: template.specialConditions,
+  });
+  
+  const newTemplate: ContractTemplate = {
+    id: record.id,
+    name: record.name,
+    propertyType: record.property_type,
+    clauses: record.clauses || [],
+    specialConditions: record.special_conditions || [],
+    createdAt: record.created,
+  };
+  
+  contractTemplatesCache = [...contractTemplatesCache, newTemplate];
+  return newTemplate;
+}
+
+export async function updateContractTemplate(id: string, updates: Partial<ContractTemplate>): Promise<ContractTemplate> {
+  const record = await pb.collection('contract_templates').update(id, {
+    name: updates.name,
+    property_type: updates.propertyType,
+    clauses: updates.clauses,
+    special_conditions: updates.specialConditions,
+  });
+  
+  const updatedTemplate: ContractTemplate = {
+    id: record.id,
+    name: record.name,
+    propertyType: record.property_type,
+    clauses: record.clauses || [],
+    specialConditions: record.special_conditions || [],
+    createdAt: record.created,
+  };
+  
+  contractTemplatesCache = contractTemplatesCache.map(t => t.id === id ? updatedTemplate : t);
+  return updatedTemplate;
+}
+
+export async function deleteContractTemplate(id: string): Promise<void> {
+  await pb.collection('contract_templates').delete(id);
+  contractTemplatesCache = contractTemplatesCache.filter(t => t.id !== id);
+}
+
+// ============ Auth ============
+export function getCurrentUser(): User | null {
+  return currentUserCache;
+}
+
+export async function loadCurrentUser(): Promise<User | null> {
+  if (!pb.authStore.model) {
+    currentUserCache = null;
+    return null;
+  }
+  const u = pb.authStore.model;
+  currentUserCache = {
+    id: u.id,
+    login: u.email,
+    password: '',
+    role: u.role,
+    tenantId: u.tenant,
+    ownerId: u.owner,
+    name: u.full_name || u.email,
+    createdAt: u.created,
+  };
+  return currentUserCache;
+}
+
+export async function setCurrentUser(user: User | null): Promise<void> {
   if (user) {
-    setItem(STORAGE_KEYS.currentUser, user);
+    currentUserCache = user;
   } else {
-    localStorage.removeItem(STORAGE_KEYS.currentUser);
+    currentUserCache = null;
+    pb.authStore.clear();
   }
-};
+}
 
-// Owners
-export const getOwners = (): Owner[] => getItem(STORAGE_KEYS.owners, []);
-export const saveOwners = (owners: Owner[]) => setItem(STORAGE_KEYS.owners, owners);
+export async function login(email: string, password: string): Promise<User> {
+  const authData = await pb.collection('users').authWithPassword(email, password);
+  const u = authData.record;
+  currentUserCache = {
+    id: u.id,
+    login: u.email,
+    password: '',
+    role: u.role,
+    tenantId: u.tenant,
+    ownerId: u.owner,
+    name: u.full_name || u.email,
+    createdAt: u.created,
+  };
+  return currentUserCache;
+}
 
-// Management Contracts
-export const getManagementContracts = (): ManagementContract[] => getItem(STORAGE_KEYS.managementContracts, []);
-export const saveManagementContracts = (contracts: ManagementContract[]) => setItem(STORAGE_KEYS.managementContracts, contracts);
+export async function logout(): Promise<void> {
+  pb.authStore.clear();
+  currentUserCache = null;
+}
 
-// Contract Templates
-export const getContractTemplates = (): ContractTemplate[] => {
-  const templates = getItem<ContractTemplate[]>(STORAGE_KEYS.contractTemplates, []);
-  if (templates.length === 0) {
-    // Создаём шаблоны по умолчанию
-    const defaultTemplates: ContractTemplate[] = [
-      {
-        id: 'template-apartment',
-        name: 'Договор аренды квартиры',
-        propertyType: 'apartment',
-        clauses: [
-          'Предмет договора: Арендодатель передаёт, а Арендатор принимает во временное пользование жилое помещение (квартиру)',
-          'Срок аренды устанавливается с даты подписания договора',
-          'Арендная плата вносится ежемесячно до 5 числа каждого месяца',
-          'Арендатор обязан содержать помещение в чистоте и порядке',
-          'Запрещается перепланировка помещения без письменного согласия Арендодателя',
-          'Арендатор несёт ответственность за сохранность имущества',
-          'Договор может быть расторгнут с уведомлением за 30 дней',
-        ],
-        specialConditions: [
-          'Запрещено содержание домашних животных без согласования',
-          'Запрещено курение в помещении',
-          'Арендатор оплачивает коммунальные услуги по счётчикам',
-        ],
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'template-house',
-        name: 'Договор аренды дома',
-        propertyType: 'house',
-        clauses: [
-          'Предмет договора: Арендодатель передаёт во временное пользование жилой дом с земельным участком',
-          'Арендатор обязан поддерживать в надлежащем состоянии дом и прилегающую территорию',
-          'Арендатор несёт расходы по содержанию земельного участка',
-          'Запрещено строительство новых построек без согласия Арендодателя',
-          'Арендатор обязан обеспечивать безопасность имущества',
-          'Договор может быть расторгнут с уведомлением за 60 дней',
-        ],
-        specialConditions: [
-          'Арендатор самостоятельно оплачивает вывоз мусора',
-          'Арендатор обязан следить за состоянием коммуникаций',
-          'Зимняя уборка снега осуществляется Арендатором',
-          'Уход за газоном и растениями — обязанность Арендатора',
-        ],
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'template-commercial',
-        name: 'Договор аренды коммерческой недвижимости',
-        propertyType: 'commercial',
-        clauses: [
-          'Предмет договора: Передача нежилого помещения для коммерческого использования',
-          'Арендатор обязан использовать помещение по назначению',
-          'Арендная плата включает НДС (если применимо)',
-          'Арендатор обязан получить все необходимые разрешения и лицензии',
-          'Запрещено изменение целевого назначения помещения',
-          'Арендатор несёт ответственность за соблюдение санитарных и пожарных норм',
-          'Договор может быть расторгнут с уведомлением за 90 дней',
-        ],
-        specialConditions: [
-          'Арендатор самостоятельно получает все разрешения на деятельность',
-          'Реклама на фасаде согласовывается с Арендодателем',
-          'Режим работы определяется Арендатором самостоятельно',
-          'Арендатор обязан застраховать свою деятельность',
-        ],
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'template-room',
-        name: 'Договор аренды комнаты',
-        propertyType: 'room',
-        clauses: [
-          'Предмет договора: Передача во временное пользование отдельной комнаты в квартире',
-          'Места общего пользования (кухня, санузел) используются совместно с другими жильцами',
-          'Арендатор обязан соблюдать правила общежития и тишину с 23:00 до 7:00',
-          'Арендная плата вносится авансом за каждый месяц',
-          'Арендатор несёт ответственность за свои личные вещи',
-          'Договор может быть расторгнут с уведомлением за 14 дней',
-        ],
-        specialConditions: [
-          'Запрещено приглашать гостей на ночёвку без согласования',
-          'Курение запрещено на всей территории квартиры',
-          'Арендатор обязан участвовать в уборке мест общего пользования',
-        ],
-        createdAt: new Date().toISOString(),
-      },
-    ];
-    setItem(STORAGE_KEYS.contractTemplates, defaultTemplates);
-    return defaultTemplates;
-  }
-  return templates;
-};
-export const saveContractTemplates = (templates: ContractTemplate[]) => setItem(STORAGE_KEYS.contractTemplates, templates);
+// ============ Load All Data ============
+export async function loadAllData(): Promise<void> {
+  await Promise.all([
+    loadProperties(),
+    loadTenants(),
+    loadContracts(),
+    loadMeterReadings(),
+    loadReminders(),
+    loadUtilityRates(),
+    loadUsers(),
+    loadOwners(),
+    loadManagementContracts(),
+    loadContractTemplates(),
+    loadCurrentUser(),
+  ]);
+}

@@ -134,7 +134,7 @@ export interface User {
   id: string;
   login: string;
   password: string;
-  role: 'admin' | 'tenant' | 'owner';
+  role: 'manager' | 'tenant' | 'owner';
   tenantId?: string;
   ownerId?: string;
   name: string;
