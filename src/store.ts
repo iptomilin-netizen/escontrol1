@@ -1,5 +1,5 @@
 import pb from './lib/pb';
-import type { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate } from './types';
+import type { Property, Tenant, Contract, MeterReading, Reminder, UtilityRates, User, Owner, ManagementContract, ContractTemplate, Lead } from './types';
 
 // Кэш данных в памяти
 let propertiesCache: Property[] = [];
@@ -29,6 +29,7 @@ export async function loadProperties(): Promise<Property[]> {
     area: r.area || 0,
     rooms: r.rooms || 1,
     ownerId: r.owner,
+    dealType: r.deal_type || 'managed',
     notes: r.notes || '',
     createdAt: r.created,
   }));
@@ -43,6 +44,7 @@ export async function createProperty(property: Omit<Property, 'id' | 'createdAt'
     area: property.area,
     rooms: property.rooms,
     owner: property.ownerId,
+    deal_type: property.dealType,
     notes: property.notes,
   });
   
@@ -54,6 +56,7 @@ export async function createProperty(property: Omit<Property, 'id' | 'createdAt'
     area: record.area || 0,
     rooms: record.rooms || 1,
     ownerId: record.owner,
+    dealType: record.deal_type || 'managed',
     notes: record.notes || '',
     createdAt: record.created,
   };
@@ -70,6 +73,7 @@ export async function updateProperty(id: string, updates: Partial<Property>): Pr
     area: updates.area,
     rooms: updates.rooms,
     owner: updates.ownerId,
+    deal_type: updates.dealType,
     notes: updates.notes,
   });
   
@@ -81,6 +85,7 @@ export async function updateProperty(id: string, updates: Partial<Property>): Pr
     area: record.area || 0,
     rooms: record.rooms || 1,
     ownerId: record.owner,
+    dealType: record.deal_type || 'managed',
     notes: record.notes || '',
     createdAt: record.created,
   };
@@ -314,26 +319,64 @@ export async function loadMeterReadings(): Promise<MeterReading[]> {
   return meterReadingsCache;
 }
 
-export async function createMeterReading(reading: Omit<MeterReading, 'id'>): Promise<MeterReading> {
+export async function createMeterReading(reading: Omit<MeterReading, 'id'> & { meterId?: string; leaseId?: string; ownerId?: string; tenantId?: string }): Promise<MeterReading> {
+  // Находим meter по object и type, если не указан meterId
+  let meterId = reading.meterId;
+  if (!meterId && reading.propertyId && reading.type) {
+    const meters = await pb.collection('meters').getList(1, 1, {
+      filter: `object = "${reading.propertyId}" && type = "${reading.type}"`
+    });
+    if (meters.items.length > 0) {
+      meterId = meters.items[0].id;
+    }
+  }
+
+  // Находим lease по object и tenant, если не указан leaseId
+  let leaseId = reading.leaseId;
+  if (!leaseId && reading.propertyId) {
+    const leases = await pb.collection('leases').getList(1, 1, {
+      filter: `object = "${reading.propertyId}" && status = "signed"`,
+      sort: '-created'
+    });
+    if (leases.items.length > 0) {
+      leaseId = leases.items[0].id;
+      // Если не указан ownerId и tenantId, берём из lease
+      if (!reading.ownerId) reading.ownerId = leases.items[0].owner;
+      if (!reading.tenantId) reading.tenantId = leases.items[0].tenant;
+    }
+  }
+
+  // Если всё ещё нет meterId, создаём новый meter
+  if (!meterId && reading.propertyId && reading.ownerId) {
+    const newMeter = await pb.collection('meters').create({
+      object: reading.propertyId,
+      owner: reading.ownerId,
+      type: reading.type,
+      serial: '',
+      multiplier: 1,
+    });
+    meterId = newMeter.id;
+  }
+
   const record = await pb.collection('meter_readings').create({
-    object: reading.propertyId,
-    type: reading.type,
-    previous_value: reading.previousValue,
-    value: reading.currentValue,
+    meter: meterId,
+    lease: leaseId,
+    owner: reading.ownerId,
+    tenant: reading.tenantId,
     period: reading.date,
-    tariff_kop: Math.round(reading.tariff * 100),
-    total_kop: Math.round(reading.totalAmount * 100),
+    value: reading.currentValue,
+    previous_value: reading.previousValue,
   });
   
   const newReading: MeterReading = {
     id: record.id,
-    propertyId: record.object,
-    type: record.type,
+    propertyId: reading.propertyId,
+    type: reading.type,
     previousValue: record.previous_value || 0,
     currentValue: record.value,
     date: record.period,
-    tariff: Math.round((record.tariff_kop || 0) / 100),
-    totalAmount: Math.round((record.total_kop || 0) / 100),
+    tariff: reading.tariff,
+    totalAmount: reading.totalAmount,
   };
   
   meterReadingsCache = [...meterReadingsCache, newReading];
@@ -891,6 +934,98 @@ export async function logout(): Promise<void> {
   currentUserCache = null;
 }
 
+// ============ Leads ============
+let leadsCache: Lead[] = [];
+
+export function getLeads(): Lead[] {
+  return leadsCache;
+}
+
+export async function loadLeads(): Promise<Lead[]> {
+  const records = await pb.collection('leads').getFullList({ sort: '-created' });
+  leadsCache = records.map(r => ({
+    id: r.id,
+    ownerId: r.owner,
+    objectId: r.object,
+    status: r.status,
+    source: r.source || '',
+    contactName: r.contact_name || '',
+    contactPhone: r.contact_phone || '',
+    contactEmail: r.contact_email || '',
+    notes: r.notes || '',
+    expectedRentKop: r.expected_rent_kop || 0,
+    createdAt: r.created,
+  }));
+  return leadsCache;
+}
+
+export async function createLead(lead: Omit<Lead, 'id' | 'createdAt'>): Promise<Lead> {
+  const record = await pb.collection('leads').create({
+    owner: lead.ownerId,
+    object: lead.objectId,
+    status: lead.status,
+    source: lead.source,
+    contact_name: lead.contactName,
+    contact_phone: lead.contactPhone,
+    contact_email: lead.contactEmail,
+    notes: lead.notes,
+    expected_rent_kop: lead.expectedRentKop,
+  });
+  
+  const newLead: Lead = {
+    id: record.id,
+    ownerId: record.owner,
+    objectId: record.object,
+    status: record.status,
+    source: record.source || '',
+    contactName: record.contact_name || '',
+    contactPhone: record.contact_phone || '',
+    contactEmail: record.contact_email || '',
+    notes: record.notes || '',
+    expectedRentKop: record.expected_rent_kop || 0,
+    createdAt: record.created,
+  };
+  
+  leadsCache = [...leadsCache, newLead];
+  return newLead;
+}
+
+export async function updateLead(id: string, updates: Partial<Lead>): Promise<Lead> {
+  const record = await pb.collection('leads').update(id, {
+    owner: updates.ownerId,
+    object: updates.objectId,
+    status: updates.status,
+    source: updates.source,
+    contact_name: updates.contactName,
+    contact_phone: updates.contactPhone,
+    contact_email: updates.contactEmail,
+    notes: updates.notes,
+    expected_rent_kop: updates.expectedRentKop,
+  });
+  
+  const updatedLead: Lead = {
+    id: record.id,
+    ownerId: record.owner,
+    objectId: record.object,
+    status: record.status,
+    source: record.source || '',
+    contactName: record.contact_name || '',
+    contactPhone: record.contact_phone || '',
+    contactEmail: record.contact_email || '',
+    notes: record.notes || '',
+    expectedRentKop: record.expected_rent_kop || 0,
+    createdAt: record.created,
+  };
+  
+  leadsCache = leadsCache.map(l => l.id === id ? updatedLead : l);
+  return updatedLead;
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  await pb.collection('leads').delete(id);
+  leadsCache = leadsCache.filter(l => l.id !== id);
+}
+
 // ============ Lease Passports ============
 export interface LeasePassport {
   id: string;
@@ -1013,16 +1148,33 @@ export function getLeaseSignatures(): LeaseSignature[] {
 
 export async function loadLeaseSignatures(): Promise<LeaseSignature[]> {
   const records = await pb.collection('lease_signatures').getFullList({ sort: '-signed_at' });
-  leaseSignaturesCache = records.map(r => ({
-    id: r.id,
-    leaseId: r.lease,
-    ownerId: r.owner,
-    party: r.party,
-    image: r.image ? pb.files.getUrl(r, r.image) : '',
-    signedAt: r.signed_at,
-    docHash: r.doc_hash || '',
-    templateVersion: r.template_version || '',
+  
+  // Получаем токен для доступа к protected-файлам
+  const token = pb.authStore.token;
+  
+  leaseSignaturesCache = await Promise.all(records.map(async r => {
+    let imageUrl = '';
+    if (r.image) {
+      try {
+        // Для protected-файлов нужно использовать токен
+        imageUrl = pb.files.getUrl(r, r.image, { token });
+      } catch (e) {
+        console.error('Ошибка получения URL подписи:', e);
+      }
+    }
+    
+    return {
+      id: r.id,
+      leaseId: r.lease,
+      ownerId: r.owner,
+      party: r.party,
+      image: imageUrl,
+      signedAt: r.signed_at,
+      docHash: r.doc_hash || '',
+      templateVersion: r.template_version || '',
+    };
   }));
+  
   return leaseSignaturesCache;
 }
 
@@ -1240,5 +1392,6 @@ export async function loadAllData(): Promise<void> {
     loadLeaseSignatures(),
     loadHandoverActs(),
     loadHandoverItems(),
+    loadLeads(),
   ]);
 }

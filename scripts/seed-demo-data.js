@@ -100,6 +100,7 @@ async function seedDemoData() {
       type: 'apartment',
       area: 65,
       rooms: 2,
+      deal_type: 'managed',
       notes: 'Двухкомнатная квартира в центре',
       status: 'active',
     });
@@ -111,6 +112,7 @@ async function seedDemoData() {
       type: 'apartment',
       area: 45,
       rooms: 1,
+      deal_type: 'managed',
       notes: 'Однокомнатная квартира',
       status: 'active',
     });
@@ -122,11 +124,40 @@ async function seedDemoData() {
       type: 'commercial',
       area: 120,
       rooms: 3,
+      deal_type: 'one_time',
       notes: 'Помещение на первом этаже',
       status: 'active',
     });
 
     console.log('✅ Объекты созданы\n');
+
+    // Создание тестовых лидов
+    console.log('📋 Создание тестовых лидов...');
+    await pb.collection('leads').create({
+      owner: owner1.id,
+      object: object1.id,
+      status: 'new',
+      source: 'Сайт',
+      contact_name: 'Смирнов Алексей',
+      contact_phone: '+7 (999) 555-55-55',
+      contact_email: 'smirnov@example.com',
+      notes: 'Интересуется долгосрочной арендой',
+      expected_rent_kop: 5500000,
+    });
+
+    await pb.collection('leads').create({
+      owner: owner2.id,
+      object: object3.id,
+      status: 'in_progress',
+      source: 'Авито',
+      contact_name: 'ООО "Ромашка"',
+      contact_phone: '+7 (999) 666-66-66',
+      contact_email: 'info@romashka.ru',
+      notes: 'Обсуждаются условия аренды',
+      expected_rent_kop: 15000000,
+    });
+
+    console.log('✅ Лиды созданы\n');
 
     // Создание тестовых арендаторов
     console.log('👥 Создание тестовых арендаторов...');
@@ -196,6 +227,36 @@ async function seedDemoData() {
     });
 
     console.log('✅ Договоры созданы\n');
+
+    // Создание тестовых договоров управления
+    console.log('📋 Создание тестовых договоров управления...');
+    await pb.collection('owner_contracts').create({
+      owner: owner1.id,
+      object: object1.id,
+      date_from: '2024-01-01',
+      date_to: '2024-12-31',
+      commission_percent: 10,
+      fixed_fee_kop: 0,
+      responsibilities: ['Поиск арендаторов', 'Сбор платежей', 'Контроль состояния'],
+      autoconfirm_days: 7,
+      status: 'active',
+      notes: 'Договор управления с собственником 1',
+    });
+
+    await pb.collection('owner_contracts').create({
+      owner: owner2.id,
+      object: object3.id,
+      date_from: '2024-01-01',
+      date_to: '2024-12-31',
+      commission_percent: 15,
+      fixed_fee_kop: 500000,
+      responsibilities: ['Полное управление объектом'],
+      autoconfirm_days: 7,
+      status: 'active',
+      notes: 'Договор управления с собственником 2',
+    });
+
+    console.log('✅ Договоры управления созданы\n');
 
     // Создание тестовых счётчиков
     console.log('📊 Создание тестовых счётчиков...');

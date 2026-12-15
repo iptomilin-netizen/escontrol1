@@ -65,7 +65,7 @@ migrate((app) => {
     updateRule: '@request.auth.role = "manager"',
     deleteRule: '@request.auth.role = "manager"',
     fields: [
-      { name: 'owner', type: 'relation', required: true, options: { collectionId: 'owners', maxSelect: 1, cascadeDelete: false } },
+      { name: 'owner', type: 'relation', required: true, options: { collectionId: ownersCollection.id, maxSelect: 1, cascadeDelete: false } },
       { name: 'name', type: 'text', required: true },
       { name: 'address', type: 'text', required: true },
       { name: 'type', type: 'select', required: true, options: { values: ['apartment', 'house', 'commercial', 'room'], maxSelect: 1 } },

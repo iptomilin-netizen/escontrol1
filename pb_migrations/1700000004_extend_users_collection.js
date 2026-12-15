@@ -16,8 +16,8 @@ migrate((app) => {
   );
 
   // Закрываем публичную регистрацию - только manager может создавать пользователей
-  usersCollection.listRule = '@request.auth.id != ""';
-  usersCollection.viewRule = '@request.auth.id != ""';
+  usersCollection.listRule = '@request.auth.role = "manager" || id = @request.auth.id';
+  usersCollection.viewRule = '@request.auth.role = "manager" || id = @request.auth.id';
   usersCollection.createRule = '@request.auth.role = "manager"';
   usersCollection.updateRule = '@request.auth.role = "manager"';
   usersCollection.deleteRule = '@request.auth.role = "manager"';

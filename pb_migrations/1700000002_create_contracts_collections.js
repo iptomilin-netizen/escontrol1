@@ -19,8 +19,12 @@ migrate((app) => {
     deleteRule: '@request.auth.role = "manager"',
     fields: [
       { name: 'owner', type: 'relation', required: true, options: { collectionId: ownersCollection.id, maxSelect: 1 } },
+      { name: 'object', type: 'relation', options: { collectionId: objectsCollection.id, maxSelect: 1 } },
       { name: 'date_from', type: 'date', required: true },
       { name: 'date_to', type: 'date', required: true },
+      { name: 'commission_percent', type: 'number' },
+      { name: 'fixed_fee_kop', type: 'number' },
+      { name: 'responsibilities', type: 'json' },
       { name: 'autoconfirm_days', type: 'number', options: { min: 1, max: 365 } },
       { name: 'status', type: 'select', options: { values: ['active', 'expired', 'terminated'], maxSelect: 1 } },
       { name: 'notes', type: 'editor' },
@@ -32,8 +36,8 @@ migrate((app) => {
   const tariffVersionsCollection = new Collection({
     name: 'tariff_versions',
     type: 'base',
-    listRule: '@request.auth.role = "manager" || @request.auth.id != ""',
-    viewRule: '@request.auth.role = "manager" || @request.auth.id != ""',
+    listRule: '@request.auth.role = "manager" || owner_contract.owner = @request.auth.owner',
+    viewRule: '@request.auth.role = "manager" || owner_contract.owner = @request.auth.owner',
     createRule: '@request.auth.role = "manager"',
     updateRule: '@request.auth.role = "manager"',
     deleteRule: '@request.auth.role = "manager"',

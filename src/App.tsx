@@ -335,7 +335,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
 function PropertiesTab({ properties, setProperties, owners, setOwners, users, setUsers }: { properties: Property[]; setProperties: (p: Property[]) => void; owners: Owner[]; setOwners: (o: Owner[]) => void; users: User[]; setUsers: (u: User[]) => void; }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Property | null>(null);
-  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' });
+  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' });
   const [showCreateOwner, setShowCreateOwner] = useState(false);
   const [newOwnerForm, setNewOwnerForm] = useState<Partial<Owner>>({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' });
   const [createOwnerLogin, setCreateOwnerLogin] = useState(false);
@@ -398,17 +398,17 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
     if (!form.name || !form.address || !form.ownerId) return;
     if (editing) { setProperties(properties.map(p => p.id === editing.id ? { ...p, ...form } as Property : p)); }
     else { 
-      setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, notes: '', createdAt: new Date().toISOString() }]);
+      setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, dealType: 'managed', notes: '', createdAt: new Date().toISOString() }]);
       localStorage.removeItem('draft_property');
     }
-    setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(false); setEditing(null);
+    setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' }); setShowForm(false); setEditing(null);
   };
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
         <h2 className="text-xl md:text-2xl font-bold">Объекты недвижимости</h2>
-        <button onClick={() => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
+        <button onClick={() => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' }); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
       </div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
@@ -428,6 +428,7 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
               <button onClick={() => setShowCreateOwner(true)} className="text-sm text-blue-600 mt-1 hover:underline">+ Создать нового собственника</button>
             </div>
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="apartment">Квартира</option><option value="house">Дом</option><option value="commercial">Коммерция</option><option value="room">Комната</option></select></div>
+            <div><label className="block text-sm font-medium mb-1">Тип сделки</label><select value={form.dealType || 'managed'} onChange={e => setForm({ ...form, dealType: e.target.value as Property['dealType'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="managed">Управление (постоянное)</option><option value="one_time">Разовая сделка</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Площадь (м²)</label><input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Комнат</label><input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
