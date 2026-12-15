@@ -86,6 +86,7 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
   const [items, setItems] = useState<HandoverItem[]>(defaultItems);
   const [notes, setNotes] = useState('');
   const [newItem, setNewItem] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const toggleItem = (id: string) => setItems(items.map(i => i.id === id ? { ...i, checked: !i.checked } : i));
   const setCondition = (id: string, condition: string) => setItems(items.map(i => i.id === id ? { ...i, condition } : i));
@@ -93,12 +94,46 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
     if (newItem.trim()) { setItems([...items, { id: uuidv4(), name: newItem.trim(), category: 'other', checked: false }]); setNewItem(''); }
   };
 
-  const handleSave = () => {
-    const act: HandoverAct = {
-      id: uuidv4(), contractId: contract.id, date: new Date().toISOString().split('T')[0],
-      items, notes, createdAt: new Date().toISOString(),
-    };
-    onSave(act);
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      // Создаём акт в PocketBase
+      const newAct = await store.createHandoverAct({
+        leaseId: contract.id,
+        ownerId: contract.ownerId,
+        date: new Date().toISOString().split('T')[0],
+        notes,
+      });
+
+      // Создаём предметы акта
+      const checkedItems = items.filter(i => i.checked);
+      for (const item of checkedItems) {
+        await store.createHandoverItem({
+          actId: newAct.id,
+          ownerId: contract.ownerId,
+          name: item.name,
+          category: item.category,
+          checked: item.checked,
+          condition: item.condition,
+        });
+      }
+
+      // Обновляем локальное состояние
+      const act: HandoverAct = {
+        id: newAct.id,
+        contractId: contract.id,
+        date: newAct.date,
+        items: checkedItems,
+        notes,
+        createdAt: new Date().toISOString(),
+      };
+      onSave(act);
+    } catch (error) {
+      console.error('Ошибка сохранения акта:', error);
+      alert('Ошибка сохранения акта. Попробуйте еще раз.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -133,10 +168,10 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
           </div>
         </div>
         <div className="p-4 border-t bg-slate-50 flex gap-2 flex-shrink-0">
-          <button onClick={onClose} className="px-4 py-2.5 bg-white border border-slate-300 rounded-lg">Отмена</button>
+          <button onClick={onClose} disabled={saving} className="px-4 py-2.5 bg-white border border-slate-300 rounded-lg disabled:opacity-50">Отмена</button>
           <div className="flex-1" />
-          <button onClick={handleSave} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-            <Save className="w-4 h-4" /> Сохранить акт
+          <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+            <Save className="w-4 h-4" /> {saving ? 'Сохранение...' : 'Сохранить акт'}
           </button>
         </div>
       </div>
@@ -151,12 +186,14 @@ function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const users = store.getUsers();
-    const user = users.find(u => u.login === login && u.password === password);
-    if (user) { store.setCurrentUser(user); onLogin(user); }
-    else setError('Неверный логин или пароль');
+    try {
+      const user = await store.login(login, password);
+      onLogin(user);
+    } catch (err) {
+      setError('Неверный логин или пароль');
+    }
   };
 
   return (
@@ -192,7 +229,7 @@ function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isO
   menuItems: { id: string; label: string; icon: any }[]; color: string; activeColor: string;
 }) {
   const handleClick = (tab: string) => { setActiveTab(tab); if (isMobile) onClose(); };
-  const roleLabel = currentUser.role === 'admin' ? 'Администратор' : currentUser.role === 'owner' ? 'Собственник' : 'Арендатор';
+  const roleLabel = currentUser.role === 'manager' ? 'Администратор' : currentUser.role === 'owner' ? 'Собственник' : 'Арендатор';
   const content = (
     <>
       <div className="flex items-center gap-2 mb-6 px-2">
@@ -225,6 +262,8 @@ function Sidebar({ activeTab, setActiveTab, currentUser, onLogout, isMobile, isO
 }
 
 // ============ ADMIN MENU ============
+import ImportScreen from './components/ImportScreen';
+
 const adminMenu = [
   { id: 'dashboard', label: 'Обзор', icon: Home },
   { id: 'properties', label: 'Объекты', icon: Building2 },
@@ -236,6 +275,7 @@ const adminMenu = [
   { id: 'reminders', label: 'Напоминания', icon: Bell },
   { id: 'users', label: 'Пользователи', icon: Users },
   { id: 'settings', label: 'Тарифы', icon: TrendingUp },
+  { id: 'import', label: 'Импорт данных', icon: Upload },
 ];
 
 // ============ DASHBOARD ============
@@ -295,7 +335,7 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
 function PropertiesTab({ properties, setProperties, owners, setOwners, users, setUsers }: { properties: Property[]; setProperties: (p: Property[]) => void; owners: Owner[]; setOwners: (o: Owner[]) => void; users: User[]; setUsers: (u: User[]) => void; }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Property | null>(null);
-  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' });
+  const [form, setForm] = useState<Partial<Property>>({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' });
   const [showCreateOwner, setShowCreateOwner] = useState(false);
   const [newOwnerForm, setNewOwnerForm] = useState<Partial<Owner>>({ fullName: '', phone: '', email: '', passportSeries: '', passportNumber: '', passportIssuedBy: '', passportDate: '', registrationAddress: '' });
   const [createOwnerLogin, setCreateOwnerLogin] = useState(false);
@@ -358,17 +398,17 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
     if (!form.name || !form.address || !form.ownerId) return;
     if (editing) { setProperties(properties.map(p => p.id === editing.id ? { ...p, ...form } as Property : p)); }
     else { 
-      setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, notes: '', createdAt: new Date().toISOString() }]);
+      setProperties([...properties, { id: uuidv4(), name: form.name!, address: form.address!, type: form.type as Property['type'], area: form.area || 0, rooms: form.rooms || 1, ownerId: form.ownerId!, dealType: 'managed', notes: '', createdAt: new Date().toISOString() }]);
       localStorage.removeItem('draft_property');
     }
-    setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(false); setEditing(null);
+    setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' }); setShowForm(false); setEditing(null);
   };
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
         <h2 className="text-xl md:text-2xl font-bold">Объекты недвижимости</h2>
-        <button onClick={() => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '' }); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
+        <button onClick={() => { setForm({ name: '', address: '', type: 'apartment', area: 0, rooms: 1, ownerId: '', dealType: 'managed' }); setShowForm(true); }} className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700"><Plus className="w-4 h-4" />Добавить</button>
       </div>
       {showForm && (
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
@@ -388,6 +428,7 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
               <button onClick={() => setShowCreateOwner(true)} className="text-sm text-blue-600 mt-1 hover:underline">+ Создать нового собственника</button>
             </div>
             <div><label className="block text-sm font-medium mb-1">Тип</label><select value={form.type || 'apartment'} onChange={e => setForm({ ...form, type: e.target.value as Property['type'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="apartment">Квартира</option><option value="house">Дом</option><option value="commercial">Коммерция</option><option value="room">Комната</option></select></div>
+            <div><label className="block text-sm font-medium mb-1">Тип сделки</label><select value={form.dealType || 'managed'} onChange={e => setForm({ ...form, dealType: e.target.value as Property['dealType'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="managed">Управление (постоянное)</option><option value="one_time">Разовая сделка</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Площадь (м²)</label><input type="number" value={form.area || ''} onChange={e => setForm({ ...form, area: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Комнат</label><input type="number" value={form.rooms || ''} onChange={e => setForm({ ...form, rooms: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
@@ -450,12 +491,13 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
 }
 
 // ============ CONTRACTS (новая логика) ============
-function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders,
+function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders, leasePassports,
   onSign, onView, onOCR, onHandover, onPrint }: {
   properties: Property[]; tenants: Tenant[]; contracts: Contract[];
   setContracts: (c: Contract[]) => void; setTenants: (t: Tenant[]) => void;
   owners: Owner[]; users: User[]; setUsers: (u: User[]) => void;
   setReminders: (r: Reminder[]) => void; reminders: Reminder[];
+  leasePassports: store.LeasePassport[];
   onSign: (c: Contract, role: 'tenant' | 'owner') => void;
   onView: (c: Contract) => void;
   onOCR: (contractId: string, role: 'tenant' | 'owner') => void;
@@ -518,7 +560,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
     if (t) setForm({ ...form, contractTerms: [...t.clauses, ...t.specialConditions] });
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.propertyId || !form.ownerId || !form.startDate || !form.endDate || !form.rentAmount) return;
     let tenantId = form.tenantId;
     
@@ -572,7 +614,56 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
     if (!tenantId) return;
 
     if (editingContract) {
-      setContracts(contracts.map(c => c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c));
+      await setContracts(contracts.map(c => c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c));
+      
+      // Сохраняем паспортные данные в lease_passports
+      if (form.tenantPassport && (form.tenantPassport.series || form.tenantPassport.number)) {
+        const existingTenantPassport = leasePassports.find(p => p.leaseId === editingContract.id && p.party === 'tenant');
+        if (existingTenantPassport) {
+          await store.updateLeasePassport(existingTenantPassport.id, {
+            series: form.tenantPassport.series,
+            number: form.tenantPassport.number,
+            issuedBy: form.tenantPassport.issuedBy,
+            issueDate: form.tenantPassport.issueDate,
+            registrationAddress: form.tenantPassport.registrationAddress,
+          });
+        } else {
+          await store.createLeasePassport({
+            leaseId: editingContract.id,
+            ownerId: form.ownerId!,
+            party: 'tenant',
+            series: form.tenantPassport.series || '',
+            number: form.tenantPassport.number || '',
+            issuedBy: form.tenantPassport.issuedBy || '',
+            issueDate: form.tenantPassport.issueDate || '',
+            registrationAddress: form.tenantPassport.registrationAddress || '',
+          });
+        }
+      }
+      
+      if (form.ownerPassport && (form.ownerPassport.series || form.ownerPassport.number)) {
+        const existingOwnerPassport = leasePassports.find(p => p.leaseId === editingContract.id && p.party === 'owner');
+        if (existingOwnerPassport) {
+          await store.updateLeasePassport(existingOwnerPassport.id, {
+            series: form.ownerPassport.series,
+            number: form.ownerPassport.number,
+            issuedBy: form.ownerPassport.issuedBy,
+            issueDate: form.ownerPassport.issueDate,
+            registrationAddress: form.ownerPassport.registrationAddress,
+          });
+        } else {
+          await store.createLeasePassport({
+            leaseId: editingContract.id,
+            ownerId: form.ownerId!,
+            party: 'owner',
+            series: form.ownerPassport.series || '',
+            number: form.ownerPassport.number || '',
+            issuedBy: form.ownerPassport.issuedBy || '',
+            issueDate: form.ownerPassport.issueDate || '',
+            registrationAddress: form.ownerPassport.registrationAddress || '',
+          });
+        }
+      }
     } else {
       const nc: Contract = {
         id: uuidv4(), propertyId: form.propertyId!, ownerId: form.ownerId!, tenantId,
@@ -583,7 +674,35 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         tenantPdnConsent: form.tenantPdnConsent, ownerPdnConsent: form.ownerPdnConsent,
         createdAt: new Date().toISOString(),
       };
-      setContracts([...contracts, nc]);
+      await setContracts([...contracts, nc]);
+      
+      // Сохраняем паспортные данные в lease_passports
+      if (form.tenantPassport && (form.tenantPassport.series || form.tenantPassport.number)) {
+        await store.createLeasePassport({
+          leaseId: nc.id,
+          ownerId: form.ownerId!,
+          party: 'tenant',
+          series: form.tenantPassport.series || '',
+          number: form.tenantPassport.number || '',
+          issuedBy: form.tenantPassport.issuedBy || '',
+          issueDate: form.tenantPassport.issueDate || '',
+          registrationAddress: form.tenantPassport.registrationAddress || '',
+        });
+      }
+      
+      if (form.ownerPassport && (form.ownerPassport.series || form.ownerPassport.number)) {
+        await store.createLeasePassport({
+          leaseId: nc.id,
+          ownerId: form.ownerId!,
+          party: 'owner',
+          series: form.ownerPassport.series || '',
+          number: form.ownerPassport.number || '',
+          issuedBy: form.ownerPassport.issuedBy || '',
+          issueDate: form.ownerPassport.issueDate || '',
+          registrationAddress: form.ownerPassport.registrationAddress || '',
+        });
+      }
+      
       localStorage.removeItem('draft_contract');
     }
     resetForm();
@@ -967,14 +1086,14 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (u: User[]) =>
         <div className="bg-white rounded-xl shadow p-4 md:p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium mb-1">Имя *</label><input type="text" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
-            <div><label className="block text-sm font-medium mb-1">Роль</label><select value={form.role || 'tenant'} onChange={e => setForm({ ...form, role: e.target.value as User['role'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="tenant">Арендатор</option><option value="owner">Собственник</option><option value="admin">Администратор</option></select></div>
+            <div><label className="block text-sm font-medium mb-1">Роль</label><select value={form.role || 'tenant'} onChange={e => setForm({ ...form, role: e.target.value as User['role'] })} className="w-full border rounded-lg px-3 py-2.5 outline-none"><option value="tenant">Арендатор</option><option value="owner">Собственник</option><option value="manager">Администратор</option></select></div>
             <div><label className="block text-sm font-medium mb-1">Логин *</label><input type="text" value={form.login || ''} onChange={e => setForm({ ...form, login: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
             <div><label className="block text-sm font-medium mb-1">Пароль *</label><input type="text" value={form.password || ''} onChange={e => setForm({ ...form, password: e.target.value })} className="w-full border rounded-lg px-3 py-2.5 outline-none" /></div>
           </div>
           <div className="flex gap-2 mt-4"><button onClick={handleSubmit} className="bg-blue-600 text-white px-4 py-2.5 rounded-lg">Сохранить</button><button onClick={() => setShowForm(false)} className="bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</button></div>
         </div>
       )}
-      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">Имя</th><th className="px-4 py-3">Логин</th><th className="px-4 py-3">Роль</th><th className="px-4 py-3"></th></tr></thead><tbody>{users.map(u => (<tr key={u.id} className="border-t"><td className="px-4 py-3 font-medium">{u.name}</td><td className="px-4 py-3 text-sm">{u.login}</td><td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${u.role === 'admin' ? 'bg-blue-100 text-blue-700' : u.role === 'owner' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{u.role === 'admin' ? 'Админ' : u.role === 'owner' ? 'Собств.' : 'Аренд.'}</span></td><td className="px-4 py-3"><button onClick={() => { if (u.id !== 'admin-001' && confirm('Удалить?')) setUsers(users.filter(x => x.id !== u.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>))}</tbody></table></div>
+      <div className="bg-white rounded-xl shadow overflow-x-auto"><table className="w-full"><thead className="bg-slate-50"><tr className="text-left text-sm text-slate-500"><th className="px-4 py-3">Имя</th><th className="px-4 py-3">Логин</th><th className="px-4 py-3">Роль</th><th className="px-4 py-3"></th></tr></thead><tbody>{users.map(u => (<tr key={u.id} className="border-t"><td className="px-4 py-3 font-medium">{u.name}</td><td className="px-4 py-3 text-sm">{u.login}</td><td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${u.role === 'manager' ? 'bg-blue-100 text-blue-700' : u.role === 'owner' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{u.role === 'manager' ? 'Админ' : u.role === 'owner' ? 'Собств.' : 'Аренд.'}</span></td><td className="px-4 py-3"><button onClick={() => { if (confirm('Удалить пользователя?')) setUsers(users.filter(x => x.id !== u.id)); }} className="p-2 text-slate-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button></td></tr>))}</tbody></table></div>
     </div>
   );
 }
@@ -1627,6 +1746,11 @@ export default function App() {
   const [users, setUsersState] = useState<User[]>([]);
   const [owners, setOwnersState] = useState<Owner[]>([]);
   const [managementContracts, setManagementContractsState] = useState<ManagementContract[]>([]);
+  const [contractTemplates, setContractTemplatesState] = useState<ContractTemplate[]>([]);
+  const [leasePassports, setLeasePassportsState] = useState<store.LeasePassport[]>([]);
+  const [leaseSignatures, setLeaseSignaturesState] = useState<store.LeaseSignature[]>([]);
+  const [handoverActs, setHandoverActsState] = useState<store.HandoverAct[]>([]);
+  const [handoverItems, setHandoverItemsState] = useState<store.HandoverItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [signingContract, setSigningContract] = useState<{ contract: Contract; role: 'tenant' | 'owner' } | null>(null);
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
@@ -1638,55 +1762,390 @@ export default function App() {
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    setPropertiesState(store.getProperties());
-    setTenantsState(store.getTenants());
-    setContractsState(store.getContracts());
-    setMeterReadingsState(store.getMeterReadings());
-    setRemindersState(store.getReminders());
-    setUtilityRatesState(store.getUtilityRates());
-    setUsersState(store.getUsers());
-    setOwnersState(store.getOwners());
-    setManagementContractsState(store.getManagementContracts());
-    setCurrentUserState(store.getCurrentUser());
+    const loadData = async () => {
+      try {
+        await store.loadAllData();
+        setPropertiesState(store.getProperties());
+        setTenantsState(store.getTenants());
+        setContractsState(store.getContracts());
+        setMeterReadingsState(store.getMeterReadings());
+        setRemindersState(store.getReminders());
+        setUtilityRatesState(store.getUtilityRates());
+        setUsersState(store.getUsers());
+        setOwnersState(store.getOwners());
+        setManagementContractsState(store.getManagementContracts());
+        setContractTemplatesState(store.getContractTemplates());
+        setLeasePassportsState(store.getLeasePassports());
+        setLeaseSignaturesState(store.getLeaseSignatures());
+        setHandoverActsState(store.getHandoverActs());
+        setHandoverItemsState(store.getHandoverItems());
+        setCurrentUserState(store.getCurrentUser());
+      } catch (error) {
+        console.error('Ошибка загрузки данных:', error);
+      }
+    };
+    loadData();
   }, []);
 
-  const setProperties = (p: Property[]) => { setPropertiesState(p); store.saveProperties(p); };
-  const setTenants = (t: Tenant[]) => { setTenantsState(t); store.saveTenants(t); };
-  const setContracts = (c: Contract[]) => { setContractsState(c); store.saveContracts(c); };
-  const setMeterReadings = (r: MeterReading[]) => { setMeterReadingsState(r); store.saveMeterReadings(r); };
-  const setReminders = (r: Reminder[]) => { setRemindersState(r); store.saveReminders(r); };
-  const setUtilityRates = (r: UtilityRates) => { setUtilityRatesState(r); store.saveUtilityRates(r); };
-  const setUsers = (u: User[]) => { setUsersState(u); store.saveUsers(u); };
-  const setOwners = (o: Owner[]) => { setOwnersState(o); store.saveOwners(o); };
-  const setManagementContracts = (c: ManagementContract[]) => { setManagementContractsState(c); store.saveManagementContracts(c); };
+  // Wrapper функции для совместимости с существующим кодом
+  const setProperties = async (p: Property[]) => {
+    const currentIds = new Set(properties.map(x => x.id));
+    const newIds = new Set(p.map(x => x.id));
+    
+    // Удаляем отсутствующие
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteProperty(id);
+      }
+    }
+    
+    // Создаём или обновляем
+    for (const prop of p) {
+      if (currentIds.has(prop.id)) {
+        await store.updateProperty(prop.id, prop);
+      } else {
+        await store.createProperty(prop);
+      }
+    }
+    
+    setPropertiesState(p);
+  };
+
+  const setTenants = async (t: Tenant[]) => {
+    const currentIds = new Set(tenants.map(x => x.id));
+    const newIds = new Set(t.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteTenant(id);
+      }
+    }
+    
+    for (const tenant of t) {
+      if (currentIds.has(tenant.id)) {
+        await store.updateTenant(tenant.id, tenant);
+      } else {
+        await store.createTenant(tenant);
+      }
+    }
+    
+    setTenantsState(t);
+  };
+
+  const setContracts = async (c: Contract[]) => {
+    const currentIds = new Set(contracts.map(x => x.id));
+    const newIds = new Set(c.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteContract(id);
+      }
+    }
+    
+    for (const contract of c) {
+      if (currentIds.has(contract.id)) {
+        await store.updateContract(contract.id, contract);
+      } else {
+        await store.createContract(contract);
+      }
+    }
+    
+    setContractsState(c);
+  };
+
+  const setMeterReadings = async (r: MeterReading[]) => {
+    const currentIds = new Set(meterReadings.map(x => x.id));
+    const newIds = new Set(r.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteMeterReading(id);
+      }
+    }
+    
+    for (const reading of r) {
+      if (currentIds.has(reading.id)) {
+        await store.updateMeterReading(reading.id, reading);
+      } else {
+        await store.createMeterReading(reading);
+      }
+    }
+    
+    setMeterReadingsState(r);
+  };
+
+  const setReminders = async (r: Reminder[]) => {
+    const currentIds = new Set(reminders.map(x => x.id));
+    const newIds = new Set(r.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteReminder(id);
+      }
+    }
+    
+    for (const reminder of r) {
+      if (currentIds.has(reminder.id)) {
+        await store.updateReminder(reminder.id, reminder);
+      } else {
+        await store.createReminder(reminder);
+      }
+    }
+    
+    setRemindersState(r);
+  };
+
+  const setUtilityRates = async (r: UtilityRates) => {
+    setUtilityRatesState(r);
+    await store.saveUtilityRates(r);
+  };
+
+  const setUsers = async (u: User[]) => {
+    const currentIds = new Set(users.map(x => x.id));
+    const newIds = new Set(u.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteUser(id);
+      }
+    }
+    
+    for (const user of u) {
+      if (currentIds.has(user.id)) {
+        await store.updateUser(user.id, user);
+      } else {
+        await store.createUser(user);
+      }
+    }
+    
+    setUsersState(u);
+  };
+
+  const setOwners = async (o: Owner[]) => {
+    const currentIds = new Set(owners.map(x => x.id));
+    const newIds = new Set(o.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteOwner(id);
+      }
+    }
+    
+    for (const owner of o) {
+      if (currentIds.has(owner.id)) {
+        await store.updateOwner(owner.id, owner);
+      } else {
+        await store.createOwner(owner);
+      }
+    }
+    
+    setOwnersState(o);
+  };
+
+  const setManagementContracts = async (c: ManagementContract[]) => {
+    const currentIds = new Set(managementContracts.map(x => x.id));
+    const newIds = new Set(c.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteManagementContract(id);
+      }
+    }
+    
+    for (const contract of c) {
+      if (currentIds.has(contract.id)) {
+        await store.updateManagementContract(contract.id, contract);
+      } else {
+        await store.createManagementContract(contract);
+      }
+    }
+    
+    setManagementContractsState(c);
+  };
+
+  const setContractTemplates = async (t: ContractTemplate[]) => {
+    const currentIds = new Set(contractTemplates.map(x => x.id));
+    const newIds = new Set(t.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteContractTemplate(id);
+      }
+    }
+    
+    for (const template of t) {
+      if (currentIds.has(template.id)) {
+        await store.updateContractTemplate(template.id, template);
+      } else {
+        await store.createContractTemplate(template);
+      }
+    }
+    
+    setContractTemplatesState(t);
+  };
+
+  const setLeasePassports = async (p: store.LeasePassport[]) => {
+    const currentIds = new Set(leasePassports.map(x => x.id));
+    const newIds = new Set(p.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteLeasePassport(id);
+      }
+    }
+    
+    for (const passport of p) {
+      if (currentIds.has(passport.id)) {
+        await store.updateLeasePassport(passport.id, passport);
+      } else {
+        await store.createLeasePassport(passport);
+      }
+    }
+    
+    setLeasePassportsState(p);
+  };
+
+  const setLeaseSignatures = async (s: store.LeaseSignature[]) => {
+    setLeaseSignaturesState(s);
+  };
+
+  const setHandoverActs = async (a: store.HandoverAct[]) => {
+    const currentIds = new Set(handoverActs.map(x => x.id));
+    const newIds = new Set(a.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteHandoverAct(id);
+      }
+    }
+    
+    for (const act of a) {
+      if (currentIds.has(act.id)) {
+        await store.updateHandoverAct(act.id, act);
+      } else {
+        await store.createHandoverAct(act);
+      }
+    }
+    
+    setHandoverActsState(a);
+  };
+
+  const setHandoverItems = async (i: store.HandoverItem[]) => {
+    const currentIds = new Set(handoverItems.map(x => x.id));
+    const newIds = new Set(i.map(x => x.id));
+    
+    for (const id of currentIds) {
+      if (!newIds.has(id)) {
+        await store.deleteHandoverItem(id);
+      }
+    }
+    
+    for (const item of i) {
+      if (currentIds.has(item.id)) {
+        await store.updateHandoverItem(item.id, item);
+      } else {
+        await store.createHandoverItem(item);
+      }
+    }
+    
+    setHandoverItemsState(i);
+  };
 
   const handleLogin = (user: User) => {
     setCurrentUserState(user); store.setCurrentUser(user);
-    if (user.role === 'admin') setActiveTab('dashboard');
+    if (user.role === 'manager') setActiveTab('dashboard');
     else if (user.role === 'owner') setActiveTab('owner-dashboard');
     else setActiveTab('tenant-dashboard');
   };
-  const handleLogout = () => { setCurrentUserState(null); store.setCurrentUser(null); };
+  const handleLogout = async () => { await store.logout(); setCurrentUserState(null); };
 
   const handleSign = (contract: Contract, role: 'tenant' | 'owner') => setSigningContract({ contract, role });
   const handleRenew = (contract: Contract, role: 'tenant' | 'owner') => setRenewalConfirm({ contract, role });
 
-  const handleSignatureSave = (signature: string) => {
+  const handleSignatureSave = async (signature: string) => {
     if (!signingContract) return;
     const { contract, role } = signingContract;
     const updated = { ...contract };
-    if (role === 'tenant') { updated.tenantSignature = signature; updated.tenantSignedAt = new Date().toISOString(); }
-    else { updated.ownerSignature = signature; updated.ownerSignedAt = new Date().toISOString(); }
-
-    if (updated.tenantSignature && updated.ownerSignature) {
-      updated.status = 'signed'; updated.signedAt = new Date().toISOString();
-      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: 'Договор подписан!', description: `Обе стороны подписали договор по "${properties.find(p => p.id === contract.propertyId)?.name}"`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
-    } else {
-      if (updated.status === 'draft') updated.status = 'pending_signatures';
-      const otherRole = role === 'tenant' ? 'owner' : 'tenant';
-      setReminders([...reminders, { id: uuidv4(), type: 'sign_contract', propertyId: contract.propertyId, contractId: contract.id, title: `${role === 'tenant' ? 'Арендатор' : 'Собственник'} подписал`, description: `Ожидает подпись ${otherRole === 'tenant' ? 'арендатора' : 'собственника'}`, dueDate: new Date().toISOString().split('T')[0], isCompleted: false, createdAt: new Date().toISOString() }]);
+    
+    // Конвертируем base64 в File
+    const byteString = atob(signature.split(',')[1]);
+    const mimeString = signature.split(',')[0].split(':')[1].split(';')[0];
+    const ab = new ArrayBuffer(byteString.length);
+    const ia = new Uint8Array(ab);
+    for (let i = 0; i < byteString.length; i++) {
+      ia[i] = byteString.charCodeAt(i);
     }
-    setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+    const blob = new Blob([ab], { type: mimeString });
+    const file = new File([blob], `signature_${role}_${Date.now()}.png`, { type: mimeString });
+    
+    // Вычисляем хеш документа
+    const docHash = btoa(JSON.stringify({
+      contractId: contract.id,
+      rentAmount: contract.rentAmount,
+      startDate: contract.startDate,
+      endDate: contract.endDate,
+    }));
+    
+    // Сохраняем подпись в PocketBase
+    try {
+      await store.createLeaseSignature({
+        leaseId: contract.id,
+        ownerId: contract.ownerId,
+        party: role,
+        signedAt: new Date().toISOString(),
+        docHash: docHash,
+        templateVersion: contract.templateId || '1.0',
+      }, file);
+      
+      if (role === 'tenant') { 
+        updated.tenantSignature = signature; 
+        updated.tenantSignedAt = new Date().toISOString(); 
+      } else { 
+        updated.ownerSignature = signature; 
+        updated.ownerSignedAt = new Date().toISOString(); 
+      }
+
+      if (updated.tenantSignature && updated.ownerSignature) {
+        updated.status = 'signed'; 
+        updated.signedAt = new Date().toISOString();
+        await setReminders([...reminders, { 
+          id: uuidv4(), 
+          type: 'sign_contract', 
+          propertyId: contract.propertyId, 
+          contractId: contract.id, 
+          title: 'Договор подписан!', 
+          description: `Обе стороны подписали договор по "${properties.find(p => p.id === contract.propertyId)?.name}"`, 
+          dueDate: new Date().toISOString().split('T')[0], 
+          isCompleted: false, 
+          createdAt: new Date().toISOString() 
+        }]);
+      } else {
+        if (updated.status === 'draft') updated.status = 'pending_signatures';
+        const otherRole = role === 'tenant' ? 'owner' : 'tenant';
+        await setReminders([...reminders, { 
+          id: uuidv4(), 
+          type: 'sign_contract', 
+          propertyId: contract.propertyId, 
+          contractId: contract.id, 
+          title: `${role === 'tenant' ? 'Арендатор' : 'Собственник'} подписал`, 
+          description: `Ожидает подпись ${otherRole === 'tenant' ? 'арендатора' : 'собственника'}`, 
+          dueDate: new Date().toISOString().split('T')[0], 
+          isCompleted: false, 
+          createdAt: new Date().toISOString() 
+        }]);
+      }
+      
+      await setContracts(contracts.map(c => c.id === contract.id ? updated : c));
+      
+      // Перезагружаем подписи из PocketBase
+      await store.loadLeaseSignatures();
+      setLeaseSignaturesState(store.getLeaseSignatures());
+      
+    } catch (error) {
+      console.error('Ошибка сохранения подписи:', error);
+      alert('Ошибка сохранения подписи. Попробуйте еще раз.');
+    }
+    
     setSigningContract(null);
   };
 
@@ -1734,11 +2193,11 @@ export default function App() {
 
   if (!currentUser) return <LoginPage onLogin={handleLogin} />;
 
-  const sidebarColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
-  const activeColor = currentUser.role === 'admin' ? 'bg-blue-600' : currentUser.role === 'owner' ? 'bg-amber-600' : 'bg-emerald-600';
-  const headerColor = currentUser.role === 'admin' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+  const sidebarColor = currentUser.role === 'manager' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
+  const activeColor = currentUser.role === 'manager' ? 'bg-blue-600' : currentUser.role === 'owner' ? 'bg-amber-600' : 'bg-emerald-600';
+  const headerColor = currentUser.role === 'manager' ? 'bg-slate-800' : currentUser.role === 'owner' ? 'bg-amber-800' : 'bg-emerald-800';
 
-  const menu = currentUser.role === 'admin' ? adminMenu :
+  const menu = currentUser.role === 'manager' ? adminMenu :
     currentUser.role === 'owner' ? [
       { id: 'owner-dashboard', label: 'Мои объекты', icon: Home },
       { id: 'owner-contracts', label: 'Договоры', icon: FileText },
@@ -1754,11 +2213,11 @@ export default function App() {
     ];
 
   const renderContent = () => {
-    if (currentUser.role === 'admin') {
+    if (currentUser.role === 'manager') {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
-        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} leasePassports={leasePassports} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
         case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} onPrint={setPrintingManagementContract} />;
         case 'templates': return <TemplatesTab />;
@@ -1766,6 +2225,7 @@ export default function App() {
         case 'reminders': return <RemindersTab reminders={reminders} setReminders={setReminders} properties={properties} />;
         case 'users': return <UsersTab users={users} setUsers={setUsers} />;
         case 'settings': return <SettingsTab utilityRates={utilityRates} setUtilityRates={setUtilityRates} />;
+        case 'import': return <ImportScreen />;
         default: return null;
       }
     } else if (currentUser.role === 'owner') {
