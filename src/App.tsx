@@ -86,6 +86,7 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
   const [items, setItems] = useState<HandoverItem[]>(defaultItems);
   const [notes, setNotes] = useState('');
   const [newItem, setNewItem] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const toggleItem = (id: string) => setItems(items.map(i => i.id === id ? { ...i, checked: !i.checked } : i));
   const setCondition = (id: string, condition: string) => setItems(items.map(i => i.id === id ? { ...i, condition } : i));
@@ -93,12 +94,46 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
     if (newItem.trim()) { setItems([...items, { id: uuidv4(), name: newItem.trim(), category: 'other', checked: false }]); setNewItem(''); }
   };
 
-  const handleSave = () => {
-    const act: HandoverAct = {
-      id: uuidv4(), contractId: contract.id, date: new Date().toISOString().split('T')[0],
-      items, notes, createdAt: new Date().toISOString(),
-    };
-    onSave(act);
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      // Создаём акт в PocketBase
+      const newAct = await store.createHandoverAct({
+        leaseId: contract.id,
+        ownerId: contract.ownerId,
+        date: new Date().toISOString().split('T')[0],
+        notes,
+      });
+
+      // Создаём предметы акта
+      const checkedItems = items.filter(i => i.checked);
+      for (const item of checkedItems) {
+        await store.createHandoverItem({
+          actId: newAct.id,
+          ownerId: contract.ownerId,
+          name: item.name,
+          category: item.category,
+          checked: item.checked,
+          condition: item.condition,
+        });
+      }
+
+      // Обновляем локальное состояние
+      const act: HandoverAct = {
+        id: newAct.id,
+        contractId: contract.id,
+        date: newAct.date,
+        items: checkedItems,
+        notes,
+        createdAt: new Date().toISOString(),
+      };
+      onSave(act);
+    } catch (error) {
+      console.error('Ошибка сохранения акта:', error);
+      alert('Ошибка сохранения акта. Попробуйте еще раз.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -133,10 +168,10 @@ function HandoverActModal({ contract, property, onSave, onClose }: {
           </div>
         </div>
         <div className="p-4 border-t bg-slate-50 flex gap-2 flex-shrink-0">
-          <button onClick={onClose} className="px-4 py-2.5 bg-white border border-slate-300 rounded-lg">Отмена</button>
+          <button onClick={onClose} disabled={saving} className="px-4 py-2.5 bg-white border border-slate-300 rounded-lg disabled:opacity-50">Отмена</button>
           <div className="flex-1" />
-          <button onClick={handleSave} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-            <Save className="w-4 h-4" /> Сохранить акт
+          <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+            <Save className="w-4 h-4" /> {saving ? 'Сохранение...' : 'Сохранить акт'}
           </button>
         </div>
       </div>
@@ -455,12 +490,13 @@ function PropertiesTab({ properties, setProperties, owners, setOwners, users, se
 }
 
 // ============ CONTRACTS (новая логика) ============
-function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders,
+function ContractsTab({ properties, tenants, contracts, setContracts, setTenants, owners, users, setUsers, setReminders, reminders, leasePassports,
   onSign, onView, onOCR, onHandover, onPrint }: {
   properties: Property[]; tenants: Tenant[]; contracts: Contract[];
   setContracts: (c: Contract[]) => void; setTenants: (t: Tenant[]) => void;
   owners: Owner[]; users: User[]; setUsers: (u: User[]) => void;
   setReminders: (r: Reminder[]) => void; reminders: Reminder[];
+  leasePassports: store.LeasePassport[];
   onSign: (c: Contract, role: 'tenant' | 'owner') => void;
   onView: (c: Contract) => void;
   onOCR: (contractId: string, role: 'tenant' | 'owner') => void;
@@ -523,7 +559,7 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
     if (t) setForm({ ...form, contractTerms: [...t.clauses, ...t.specialConditions] });
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.propertyId || !form.ownerId || !form.startDate || !form.endDate || !form.rentAmount) return;
     let tenantId = form.tenantId;
     
@@ -577,7 +613,56 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
     if (!tenantId) return;
 
     if (editingContract) {
-      setContracts(contracts.map(c => c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c));
+      await setContracts(contracts.map(c => c.id === editingContract.id ? { ...c, ...form, tenantId, status: c.status } as Contract : c));
+      
+      // Сохраняем паспортные данные в lease_passports
+      if (form.tenantPassport && (form.tenantPassport.series || form.tenantPassport.number)) {
+        const existingTenantPassport = leasePassports.find(p => p.leaseId === editingContract.id && p.party === 'tenant');
+        if (existingTenantPassport) {
+          await store.updateLeasePassport(existingTenantPassport.id, {
+            series: form.tenantPassport.series,
+            number: form.tenantPassport.number,
+            issuedBy: form.tenantPassport.issuedBy,
+            issueDate: form.tenantPassport.issueDate,
+            registrationAddress: form.tenantPassport.registrationAddress,
+          });
+        } else {
+          await store.createLeasePassport({
+            leaseId: editingContract.id,
+            ownerId: form.ownerId!,
+            party: 'tenant',
+            series: form.tenantPassport.series || '',
+            number: form.tenantPassport.number || '',
+            issuedBy: form.tenantPassport.issuedBy || '',
+            issueDate: form.tenantPassport.issueDate || '',
+            registrationAddress: form.tenantPassport.registrationAddress || '',
+          });
+        }
+      }
+      
+      if (form.ownerPassport && (form.ownerPassport.series || form.ownerPassport.number)) {
+        const existingOwnerPassport = leasePassports.find(p => p.leaseId === editingContract.id && p.party === 'owner');
+        if (existingOwnerPassport) {
+          await store.updateLeasePassport(existingOwnerPassport.id, {
+            series: form.ownerPassport.series,
+            number: form.ownerPassport.number,
+            issuedBy: form.ownerPassport.issuedBy,
+            issueDate: form.ownerPassport.issueDate,
+            registrationAddress: form.ownerPassport.registrationAddress,
+          });
+        } else {
+          await store.createLeasePassport({
+            leaseId: editingContract.id,
+            ownerId: form.ownerId!,
+            party: 'owner',
+            series: form.ownerPassport.series || '',
+            number: form.ownerPassport.number || '',
+            issuedBy: form.ownerPassport.issuedBy || '',
+            issueDate: form.ownerPassport.issueDate || '',
+            registrationAddress: form.ownerPassport.registrationAddress || '',
+          });
+        }
+      }
     } else {
       const nc: Contract = {
         id: uuidv4(), propertyId: form.propertyId!, ownerId: form.ownerId!, tenantId,
@@ -588,7 +673,35 @@ function ContractsTab({ properties, tenants, contracts, setContracts, setTenants
         tenantPdnConsent: form.tenantPdnConsent, ownerPdnConsent: form.ownerPdnConsent,
         createdAt: new Date().toISOString(),
       };
-      setContracts([...contracts, nc]);
+      await setContracts([...contracts, nc]);
+      
+      // Сохраняем паспортные данные в lease_passports
+      if (form.tenantPassport && (form.tenantPassport.series || form.tenantPassport.number)) {
+        await store.createLeasePassport({
+          leaseId: nc.id,
+          ownerId: form.ownerId!,
+          party: 'tenant',
+          series: form.tenantPassport.series || '',
+          number: form.tenantPassport.number || '',
+          issuedBy: form.tenantPassport.issuedBy || '',
+          issueDate: form.tenantPassport.issueDate || '',
+          registrationAddress: form.tenantPassport.registrationAddress || '',
+        });
+      }
+      
+      if (form.ownerPassport && (form.ownerPassport.series || form.ownerPassport.number)) {
+        await store.createLeasePassport({
+          leaseId: nc.id,
+          ownerId: form.ownerId!,
+          party: 'owner',
+          series: form.ownerPassport.series || '',
+          number: form.ownerPassport.number || '',
+          issuedBy: form.ownerPassport.issuedBy || '',
+          issueDate: form.ownerPassport.issueDate || '',
+          registrationAddress: form.ownerPassport.registrationAddress || '',
+        });
+      }
+      
       localStorage.removeItem('draft_contract');
     }
     resetForm();
@@ -2103,7 +2216,7 @@ export default function App() {
       switch (activeTab) {
         case 'dashboard': return <Dashboard properties={properties} contracts={contracts} reminders={reminders} owners={owners} />;
         case 'properties': return <PropertiesTab properties={properties} setProperties={setProperties} owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} />;
-        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
+        case 'contracts': return <ContractsTab properties={properties} tenants={tenants} contracts={contracts} setContracts={setContracts} setTenants={setTenants} owners={owners} users={users} setUsers={setUsers} setReminders={setReminders} reminders={reminders} leasePassports={leasePassports} onSign={handleSign} onView={setViewingContract} onOCR={(id, role) => setOcrForContract({ contractId: id, role })} onHandover={setHandoverForContract} onPrint={setPrintingContract} />;
         case 'owners': return <OwnersTab owners={owners} setOwners={setOwners} users={users} setUsers={setUsers} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} />;
         case 'management': return <ManagementContractsTab owners={owners} properties={properties} managementContracts={managementContracts} setManagementContracts={setManagementContracts} onPrint={setPrintingManagementContract} />;
         case 'templates': return <TemplatesTab />;
