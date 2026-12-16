@@ -1,8 +1,4 @@
-// Миграция: Создание базовых коллекций
-// owners, tenants, objects
-
 migrate((app) => {
-  // Коллекция owners
   const ownersCollection = new Collection({
     name: 'owners',
     type: 'base',
@@ -23,16 +19,10 @@ migrate((app) => {
       { name: 'pdn_consent_at', type: 'date' },
       { name: 'pdn_consent_version', type: 'text' },
     ],
-    indexes: [
-      'CREATE INDEX idx_owners_email ON owners (email)',
-      'CREATE INDEX idx_owners_phone ON owners (phone)',
-    ],
   });
   app.save(ownersCollection);
-  
-  console.log('✅ Коллекция owners создана');
+  console.log('✅ owners');
 
-  // Коллекция tenants
   const tenantsCollection = new Collection({
     name: 'tenants',
     type: 'base',
@@ -48,14 +38,10 @@ migrate((app) => {
       { name: 'pdn_consent_at', type: 'date' },
       { name: 'pdn_consent_version', type: 'text' },
     ],
-    indexes: [
-      'CREATE INDEX idx_tenants_email ON tenants (email)',
-      'CREATE INDEX idx_tenants_phone ON tenants (phone)',
-    ],
   });
   app.save(tenantsCollection);
+  console.log('✅ tenants');
 
-  // Коллекция objects
   const objectsCollection = new Collection({
     name: 'objects',
     type: 'base',
@@ -65,28 +51,20 @@ migrate((app) => {
     updateRule: '@request.auth.role = "manager"',
     deleteRule: '@request.auth.role = "manager"',
     fields: [
-      { name: 'owner', type: 'relation', required: true, options: { collectionId: ownersCollection.id, maxSelect: 1, cascadeDelete: false } },
+      { name: 'owner', type: 'relation', required: true, collectionId: ownersCollection.id, maxSelect: 1, cascadeDelete: false },
       { name: 'name', type: 'text', required: true },
       { name: 'address', type: 'text', required: true },
-      { name: 'type', type: 'select', required: true, options: { values: ['apartment', 'house', 'commercial', 'room'], maxSelect: 1 } },
+      { name: 'type', type: 'select', required: true, values: ['apartment', 'house', 'commercial', 'room'], maxSelect: 1 },
       { name: 'area', type: 'number' },
       { name: 'rooms', type: 'number' },
       { name: 'notes', type: 'editor' },
-      { name: 'status', type: 'select', options: { values: ['active', 'inactive'], maxSelect: 1 } },
-    ],
-    indexes: [
-      'CREATE INDEX idx_objects_owner ON objects (owner)',
-      'CREATE INDEX idx_objects_type ON objects (type)',
+      { name: 'status', type: 'select', values: ['active', 'inactive'], maxSelect: 1 },
     ],
   });
   app.save(objectsCollection);
+  console.log('✅ objects');
 }, (app) => {
-  const objects = app.findCollectionByNameOrId('objects');
-  app.delete(objects);
-  
-  const tenants = app.findCollectionByNameOrId('tenants');
-  app.delete(tenants);
-  
-  const owners = app.findCollectionByNameOrId('owners');
-  app.delete(owners);
+  ['objects', 'tenants', 'owners'].forEach(n => {
+    try { app.delete(app.findCollectionByNameOrId(n)); } catch (e) {}
+  });
 });
