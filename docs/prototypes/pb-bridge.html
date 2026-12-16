@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>escontrol · мост к PocketBase</title>
+<style>
+:root{
+  --petrol:#0f2027;--petrol2:#1b3a4b;--petrol3:#2b5f75;
+  --lime:#84cc16;--cyan:#06b6d4;--amber:#f59e0b;--red:#ef4444;--magenta:#ec4899;--violet:#8b5cf6;--blue:#3b82f6;--green:#10b981;
+  --bg:#f2f6f7;--surface:#fff;--surface2:#e9f0f2;--overlay:#fff;--line:#d3e0e4;--chip:#dfeaec;
+  --txt:#0c1a1f;--txt2:#41585f;--txt3:#758e95;--scrim:rgba(6,20,25,.5);
+  --accent:#1b3a4b;--r:14px;--pad:16px;--fs:14px;
+}
+html[data-theme=dark]{
+  --bg:#071216;--surface:#0e1e24;--surface2:#152a32;--overlay:#19323c;--line:#25434e;--chip:#1c3841;
+  --txt:#e8f6f8;--txt2:#a3c1c8;--txt3:#6f8f98;--scrim:rgba(1,7,9,.72);
+  --petrol:#0a1a20;--petrol2:#16404f;--petrol3:#2f7690;
+}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:var(--fs)/1.55 ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.6;
+ background:radial-gradient(900px 480px at 4% -12%,color-mix(in srgb,var(--petrol3) 34%,transparent),transparent 62%),
+ radial-gradient(780px 440px at 102% 0%,color-mix(in srgb,var(--lime) 16%,transparent),transparent 58%),
+ radial-gradient(700px 460px at 46% 122%,color-mix(in srgb,var(--cyan) 18%,transparent),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23n)'/%3E%3C/svg%3E")}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:var(--chip);border-radius:99px}
+::-webkit-scrollbar-thumb{border-radius:99px;border:3px solid transparent;background-clip:padding-box;background:linear-gradient(180deg,var(--petrol3),var(--lime))}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--cyan),var(--magenta));background-clip:padding-box}
+*{scrollbar-width:thin;scrollbar-color:var(--petrol3) var(--chip)}
+input,select,textarea,button{font:inherit;color:inherit}
+.shell{position:relative;z-index:1;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;padding:15px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--surface2) 80%,transparent)}
+main{min-width:0;padding-bottom:48px}
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:11px;flex-wrap:wrap;padding:12px 20px;
+ background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center}
+.brand .m{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;
+ background:linear-gradient(135deg,var(--petrol2),var(--cyan) 62%,var(--lime));box-shadow:0 8px 22px color-mix(in srgb,var(--petrol2) 40%,transparent)}
+.brand b{display:block;font-size:16px;letter-spacing:-.3px}.brand span{font-size:11.5px;color:var(--txt3)}
+.top h1{margin:0;font-size:18px;letter-spacing:-.4px}
+.grow{flex:1}
+.wrap{padding:18px 20px;display:flex;flex-direction:column;gap:15px}
+.grp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px;margin-bottom:12px}
+.grp h3{margin:0 0 10px;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--txt3);font-weight:850}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--pad);box-shadow:0 8px 26px rgba(6,20,25,.07)}
+.card>header{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.card h2{margin:0;font-size:15.5px;letter-spacing:-.2px}
+.hint{font-size:12px;color:var(--txt3)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1500px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.shell{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}.g2,.g4{grid-template-columns:1fr}}
+label.f{display:block;margin-bottom:11px}
+label.f .lab{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:750;margin-bottom:5px;flex-wrap:wrap}
+label.f .fmt{font-size:11px;font-weight:650;color:var(--txt3);background:var(--chip);padding:1px 7px;border-radius:99px}
+input[type=text],input[type=password],input[type=email],select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:var(--overlay);outline:none;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+[aria-invalid=true]{border-color:var(--red)!important;background:color-mix(in srgb,var(--red) 6%,var(--overlay))}
+input.ok{border-color:color-mix(in srgb,var(--green) 60%,var(--line))}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=color]{width:100%;height:34px;padding:2px;border-radius:10px;border:1px solid var(--line);background:var(--overlay)}
+.msg{display:none;margin-top:5px;font-size:11.8px;font-weight:650;color:var(--red)}
+.msg.show{display:block;animation:sl .18s both}
+@keyframes sl{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.tip{margin-top:5px;font-size:11.5px;color:var(--txt3)}.tip.hide{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:650;font-size:13px;
+ border:1px solid var(--line);background:var(--overlay);transition:.15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);border-color:var(--accent)}.btn:active{transform:none}
+.btn.p{background:linear-gradient(120deg,var(--petrol2),var(--cyan));border-color:transparent;color:#fff;box-shadow:0 9px 22px color-mix(in srgb,var(--petrol2) 34%,transparent)}
+.btn.g{background:linear-gradient(120deg,var(--green),var(--lime));border-color:transparent;color:#06240f}
+.btn.a{background:linear-gradient(120deg,var(--amber),#fbbf24);border-color:transparent;color:#3b2405}
+.btn.d{background:color-mix(in srgb,var(--red) 12%,var(--overlay));border-color:color-mix(in srgb,var(--red) 44%,var(--line));color:var(--red)}
+.btn.sm{padding:6px 10px;font-size:12px}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:110px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:650;color:var(--txt2);margin-bottom:9px}
+.tog{width:44px;height:24px;border-radius:99px;background:var(--chip);border:1px solid var(--line);position:relative;cursor:pointer;flex:0 0 auto}
+.tog i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:99px;background:var(--txt3);transition:.18s}
+.tog.on{background:linear-gradient(90deg,var(--petrol3),var(--lime))}.tog.on i{left:22px;background:#fff}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;font-size:11.5px;font-weight:750;border:1px solid var(--line);background:var(--surface2);color:var(--txt2)}
+.pill .d{width:8px;height:8px;border-radius:99px;background:var(--txt3)}
+.pill.ok{color:#0f7a4d;border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:color-mix(in srgb,var(--green) 12%,var(--surface2))}
+.pill.ok .d{background:var(--green);animation:beat 2.2s infinite}
+.pill.bad{color:#b91c1c;border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:color-mix(in srgb,var(--red) 10%,var(--surface2))}
+.pill.bad .d{background:var(--red)}
+html[data-theme=dark] .pill.ok{color:#6ee7b7}html[data-theme=dark] .pill.bad{color:#fca5a5}
+@keyframes beat{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.kpi{position:relative;overflow:hidden;border-radius:var(--r);padding:15px;border:1px solid var(--line);background:var(--surface)}
+.kpi::after{content:"";position:absolute;right:-34px;bottom:-64px;width:150px;height:150px;border-radius:50%;opacity:.17;background:var(--k,var(--petrol3))}
+.kpi .l{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--txt3);font-weight:800}
+.kpi .v{font-size:25px;font-weight:850;letter-spacing:-1px;margin-top:3px}
+.kpi .n{font-size:12px;color:var(--txt2);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--txt3);font-weight:850;background:var(--surface2);white-space:nowrap}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:750;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--surface2);color:var(--txt2)}
+.tag.ok{color:#0f7a4d;border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:color-mix(in srgb,var(--green) 12%,var(--surface2))}
+.tag.no{color:#b91c1c;border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:color-mix(in srgb,var(--red) 10%,var(--surface2))}
+.tag.warn{color:#92400e;border-color:color-mix(in srgb,var(--amber) 48%,var(--line));background:color-mix(in srgb,var(--amber) 13%,var(--surface2))}
+.tag.info{color:#1d4ed8;border-color:color-mix(in srgb,var(--blue) 40%,var(--line));background:color-mix(in srgb,var(--blue) 10%,var(--surface2))}
+html[data-theme=dark] .tag.ok{color:#6ee7b7}html[data-theme=dark] .tag.no{color:#fca5a5}html[data-theme=dark] .tag.warn{color:#fcd34d}html[data-theme=dark] .tag.info{color:#93c5fd}
+.empty{padding:24px;text-align:center;color:var(--txt3)}
+.notice{border-radius:12px;padding:12px 13px;border:1px solid var(--line);background:var(--surface2);font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
+.notice.warn{border-color:color-mix(in srgb,var(--amber) 50%,var(--line));background:color-mix(in srgb,var(--amber) 11%,var(--surface2))}
+.notice.err{border-color:color-mix(in srgb,var(--red) 48%,var(--line));background:color-mix(in srgb,var(--red) 9%,var(--surface2))}
+.notice.ok{border-color:color-mix(in srgb,var(--green) 48%,var(--line));background:color-mix(in srgb,var(--green) 11%,var(--surface2))}
+.notice.info{border-color:color-mix(in srgb,var(--blue) 44%,var(--line));background:color-mix(in srgb,var(--blue) 8%,var(--surface2))}
+.notice b{display:block;margin-bottom:3px}
+.notice code{background:var(--chip);padding:1px 6px;border-radius:5px;font-size:11.5px}
+pre{margin:8px 0 0;padding:12px;border-radius:10px;background:var(--chip);border:1px solid var(--line);overflow:auto;max-height:340px;
+ font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--txt2);white-space:pre;tab-size:2}
+.bars{display:flex;align-items:flex-end;gap:12px;height:170px;padding-top:8px}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.bar .b{width:100%;min-height:5px;border-radius:9px 9px 3px 3px;transition:height .55s cubic-bezier(.3,1.3,.5,1);position:relative;overflow:hidden}
+.bar .b::after{content:"";position:absolute;inset:0;opacity:.34;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.6) 0 3px,transparent 3px 7px)}
+.bar .v{font-size:12px;font-weight:850}
+.bar .n{font-size:10.5px;color:var(--txt3);width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--txt2)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.test{display:grid;grid-template-columns:28px 1fr auto;gap:11px;align-items:start;padding:10px;border-radius:11px;background:var(--surface2);border:1px solid var(--line);margin-bottom:8px;animation:sl .22s both}
+.test .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:850;font-size:13px}
+.test .ic.ok{background:color-mix(in srgb,var(--green) 20%,transparent);color:var(--green)}
+.test .ic.no{background:color-mix(in srgb,var(--red) 20%,transparent);color:var(--red)}
+.test .ic.skip{background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)}
+.test .ic.run{background:color-mix(in srgb,var(--cyan) 20%,transparent);color:var(--cyan)}
+.test b{font-size:13px;display:block}.test p{margin:3px 0 0;font-size:12px;color:var(--txt2)}
+.test code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:11px}
+.filecard{border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:12px;margin-bottom:10px}
+.filecard header{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+.filecard b{font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:99px;font-size:11.5px;font-weight:750;border:1px solid var(--line);background:var(--surface2);color:var(--txt2);cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--txt);background:color-mix(in srgb,var(--accent) 12%,var(--surface2))}
+.toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:9px;align-items:center}
+.toast{display:flex;align-items:center;gap:12px;padding:11px 15px;border-radius:12px;background:var(--overlay);border:1px solid var(--line);
+ box-shadow:0 16px 44px rgba(4,14,18,.32);font-size:13px;animation:up .24s both;max-width:min(640px,92vw)}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.toast.ok{border-color:color-mix(in srgb,var(--green) 50%,var(--line))}
+.toast.err{border-color:color-mix(in srgb,var(--red) 50%,var(--line))}
+.progress{height:7px;border-radius:99px;background:var(--chip);overflow:hidden;margin-top:10px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--petrol3),var(--cyan),var(--lime));transition:width .3s}
+</style>
+</head>
+<body>
+<div class="shell">
+ <aside>
+  <div class="grp"><h3>Подключение</h3>
+   <label class="f"><span class="lab">Адрес PocketBase</span><input type="text" id="url" value="http://127.0.0.1:8090">
+    <div class="tip">Сервер должен быть запущен: <span class="mono">pocketbase.exe serve</span></div></label>
+   <label class="f"><span class="lab">Суперпользователь <span class="fmt">для схемы</span></span>
+    <input type="text" id="suEmail" value="admin@example.com"></label>
+   <label class="f"><span class="lab">Пароль</span><input type="password" id="suPass" value="admin123456"></label>
+   <div class="row"><button class="btn p sm" id="connect">Подключить</button><button class="btn sm" id="disconnect">Сброс</button></div>
+   <div id="connMsg" style="margin-top:9px"></div>
+  </div>
+  <div class="grp"><h3>Учётки для тестов</h3>
+   <label class="f"><span class="lab">Управляющий</span><input type="text" id="mEmail" value="manager@example.com"></label>
+   <label class="f"><span class="lab">Пароль</span><input type="password" id="mPass" value="manager123"></label>
+   <label class="f"><span class="lab">Собственник</span><input type="text" id="oEmail" value="owner1@example.com"></label>
+   <label class="f"><span class="lab">Пароль</span><input type="password" id="oPass" value="owner123"></label>
+   <label class="f"><span class="lab">Арендатор</span><input type="text" id="tEmail" value="tenant1@example.com"></label>
+   <label class="f"><span class="lab">Пароль</span><input type="password" id="tPass" value="tenant123"></label>
+   <div class="hint">Пароли из вашего seed-скрипта. Если меняли — впишите свои.</div>
+  </div>
+  <div class="grp"><h3>Действия</h3>
+   <div class="row" style="margin-bottom:8px"><button class="btn b sm" id="scan" style="background:linear-gradient(120deg,var(--blue),var(--cyan));border-color:transparent;color:#fff">Проверить схему</button></div>
+   <div class="row" style="margin-bottom:8px"><button class="btn g sm" id="gen">Собрать миграции</button><button class="btn sm" id="dlAll">Скачать все</button></div>
+   <div class="row"><button class="btn a sm" id="run">Прогнать тесты</button><button class="btn d sm" id="clear">Очистить</button></div>
+   <div class="progress"><i id="bar" style="width:0%"></i></div>
+   <div class="hint" id="barTxt" style="margin-top:6px">Готов к работе. Миграции собираются и без подключения.</div>
+  </div>
+  <div class="grp"><h3>Вид</h3>
+   <label class="f"><span class="lab">Плотность: <b id="padV">16</b>px</span><input type="range" id="pad" min="10" max="24" value="16"></label>
+   <label class="f"><span class="lab">Шрифт: <b id="fsV">14</b>px</span><input type="range" id="fs" min="12" max="18" value="14"></label>
+   <label class="f"><span class="lab">Акцент</span><input type="color" id="accent" value="#1b3a4b"></label>
+   <div class="sw"><span>Тёмная тема</span><div class="tog" id="dark"><i></i></div></div>
+   <div class="sw"><span>Показывать JSON ответов</span><div class="tog" id="showJson"><i></i></div></div>
+   <div class="sw"><span>Подсказки</span><div class="tog on" id="hints"><i></i></div></div>
+   <label class="f"><span class="lab">Фильтр миграций</span><select id="mfilter">
+    <option value="all">все</option><option value="new">только новые коллекции</option><option value="patch">только правки существующих</option></select></label>
+  </div>
+  <div class="grp"><h3>Журнал запросов</h3>
+   <div id="log" style="display:flex;flex-direction:column;gap:6px;max-height:230px;overflow:auto"></div>
+   <button class="btn sm" id="logClear" style="width:100%;margin-top:8px">Очистить журнал</button>
+  </div>
+ </aside>
+
+ <main>
+  <div class="top">
+   <div class="brand"><span class="m"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+    <span><b>Мост к PocketBase</b><span>escontrol · схема, права, проверка</span></span></div>
+   <div class="grow"></div>
+   <span class="pill" id="status"><span class="d"></span><span>не подключено</span></span>
+   <span class="pill" id="clock"><span class="mono">—</span></span>
+  </div>
+  <div class="wrap">
+   <div class="notice info"><span>🔌</span><div><b>Да, прикрутить можно — и часть уже работает</b>
+    Вход, чтение объектов, договоров и показаний в кабинетах уже ходят в PocketBase. Не хватает коллекций для начислений, квитанций,
+    фотоотчётов, заявок на ремонт, рекламы и шаблонов документов — их не было в этапе 1. Этот инструмент собирает недостающие миграции,
+    показывает матрицу прав и проверяет каждую операцию живыми запросами.</div></div>
+
+   <div class="grid g4" id="kpis"></div>
+
+   <div class="card"><header><h2>Что уже есть и чего не хватает</h2>
+    <span class="hint" id="scanHint">нажмите «Проверить схему» — сравним с тем, что нужно кабинетам</span>
+    <div class="grow"></div><button class="btn sm" id="scan2">Обновить</button></header>
+    <div id="schema"><div class="empty">Схема ещё не прочитана. Подключитесь суперпользователем и нажмите «Проверить схему».<br>Миграции можно собрать и без подключения.</div></div>
+   </div>
+
+   <div class="grid g2">
+    <div class="card"><header><h2>Покрытие операциями по ролям</h2><span class="hint">после прогонов</span></header>
+     <div class="bars" id="chart"><div class="empty">Данных пока нет.</div></div>
+     <div class="legend" id="legend"></div></div>
+    <div class="card"><header><h2>Матрица прав</h2><span class="hint">что кому разрешено</span></header>
+     <div style="overflow:auto"><table><thead><tr><th>Коллекция</th><th>Управляющий</th><th>Собственник</th><th>Арендатор</th></tr></thead>
+      <tbody id="rls"></tbody></table></div></div>
+   </div>
+
+   <div class="card"><header><h2>Миграции для недостающего</h2>
+    <span class="hint" id="genHint">формат PocketBase 0.43: плоские поля, autodate, new Field, реальные id</span>
+    <div class="grow"></div><button class="btn g sm" id="gen2">Собрать</button><button class="btn sm" id="dlAll2">Скачать все</button></header>
+    <div id="files"><div class="empty">Нажмите «Собрать миграции» — получите готовые файлы для папки <span class="mono">pb_migrations</span>.</div></div>
+   </div>
+
+   <div class="card"><header><h2>Живая проверка операций</h2>
+    <span class="hint">реальные запросы, ничего не выдумано</span><div class="grow"></div>
+    <button class="btn a sm" id="run2">Прогнать</button></header>
+    <div id="tests"><div class="empty">Тесты ещё не запускались. Нужен запущенный сервер и применённые миграции.</div></div>
+   </div>
+
+   <div class="card"><header><h2>Слой совместимости для кабинетов</h2>
+    <span class="hint">вставляется в прототип вместо демо-данных</span><div class="grow"></div>
+    <button class="btn sm" id="copyAdapter">Копировать код</button><button class="btn sm" id="dlAdapter">Скачать .js</button></header>
+    <div id="mapWrap" style="overflow:auto"></div>
+    <pre id="adapter"></pre>
+   </div>
+
+   <div class="card"><header><h2>Известные грабли — проверить после миграций</h2></header>
+    <div id="traps"></div></div>
+  </div>
+ </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(()=>{"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HUES=['--blue','--green','--amber','--magenta','--violet','--cyan','--red','--lime'];
+const hue=i=>getComputedStyle(document.documentElement).getPropertyValue(HUES[i%HUES.length]).trim()||'#1b3a4b';
+const S={url:'http://127.0.0.1:8090',su:null,tok:{manager:'',owner:'',tenant:''},ids:{owner:'',tenant:''},
+ schema:null,scanned:false,files:[],tests:[],log:[],showJson:false,hints:true,running:false};
+
+/* ---------- требуемая схема ---------- */
+const M='@request.auth.role = "manager"';
+const OW='@request.auth.owner';
+const TN='@request.auth.tenant';
+const REQ=[
+ {n:'owners',have:true,need:['full_name','phone','email','passport_series','passport_number','passport_issued_by','passport_date','birth_date','registration_address'],
+  patch:[{name:'birth_date',type:'date'}],
+  rules:{list:`${M} || id = ${OW}`,view:`${M} || id = ${OW}`,create:M,update:`${M} || id = ${OW}`,delete:M},
+  why:'Собственник правит свой паспорт сам — иначе 403 в кабинете'},
+ {n:'tenants',have:true,need:['full_name','phone','email','passport_series','passport_number','passport_issued_by','passport_date','birth_date','registration_address'],
+  patch:[{name:'passport_series',type:'text'},{name:'passport_number',type:'text'},{name:'passport_issued_by',type:'text'},
+   {name:'passport_date',type:'date'},{name:'birth_date',type:'date'},{name:'registration_address',type:'text'}],
+  rules:{list:`${M} || id = ${TN}`,view:`${M} || id = ${TN}`,create:M,update:`${M} || id = ${TN}`,delete:M},
+  why:'Паспорт жильца нужен для подстановки в договор найма'},
+ {n:'objects',have:true,need:['owner','name','address','type','area','rooms','deal_type','status'],
+  patch:[{name:'rent_rate_kop',type:'number'}],
+  rules:{list:`${M} || owner = ${OW}`,view:`${M} || owner = ${OW} || id ?= leases.object ?= meter_readings.object`,create:M,update:M,delete:M},
+  why:'Ставка на объекте — для плиток собственника и расчёта вознаграждения'},
+ {n:'meters',have:true,need:['object','owner','type','serial'],
+  patch:[{name:'label',type:'text'}],
+  rules:{list:`${M} || owner = ${OW}`,view:`${M} || owner = ${OW}`,create:M,update:M,delete:M},
+  why:'Теплосчётчиков несколько — нужна подпись «Тепло · отопление»'},
+ {n:'meter_readings',have:true,need:['meter','lease','owner','tenant','period','value','previous_value','anomaly'],
+  patch:[{name:'is_initial',type:'bool'},{name:'verified',type:'bool'}],
+  rules:{list:`${M} || owner = ${OW} || tenant = ${TN}`,view:`${M} || owner = ${OW} || tenant = ${TN}`,
+   create:`${M} || tenant = ${TN}`,update:`${M} || tenant = ${TN}`,delete:M},
+  why:'Первые показания вносит управляющий в акте, дальше жилец'},
+ {n:'leases',have:true,need:['owner','object','tenant','rent_rate_kop','deposit_kop','start_date','end_date','pay_day','status'],patch:[],
+  rules:{list:`${M} || owner = ${OW} || tenant = ${TN}`,view:`${M} || owner = ${OW} || tenant = ${TN}`,create:M,update:M,delete:M},why:''},
+ {n:'owner_contracts',have:true,need:['owner','date_from','date_to','autoconfirm_days','status'],
+  patch:[{name:'t1',type:'number'},{name:'t2',type:'number'},{name:'t3',type:'number'},{name:'min_fee_kop',type:'number'},
+   {name:'duties',type:'json'},{name:'signed_owner',type:'bool'},{name:'signed_manager',type:'bool'}],
+  rules:{list:`${M} || owner = ${OW}`,view:`${M} || owner = ${OW}`,create:M,update:`${M} || owner = ${OW}`,delete:M},
+  why:'Договор ДУ: шкала и обязанности. Жильцу не виден вообще'},
+ {n:'handover_acts',have:true,need:['lease','owner','date','notes'],patch:[],
+  rules:{list:`${M} || owner = ${OW} || lease.tenant = ${TN}`,view:`${M} || owner = ${OW} || lease.tenant = ${TN}`,create:M,update:M,delete:M},why:''},
+ {n:'utility_tariffs',have:true,need:['service','rate_kop','valid_from'],patch:[{name:'unit',type:'text'}],
+  rules:{list:'@request.auth.id != ""',view:'@request.auth.id != ""',create:M,update:M,delete:M},
+  why:'Тарифы ЖКУ видит и жилец — по ним считается коммуналка'},
+ {n:'leads',have:true,need:['status','source','contact_name','contact_phone'],
+  patch:[{name:'reject_reason',type:'text'}],optional:['owner','object'],
+  rules:{list:M,view:M,create:M,update:M,delete:M},
+  why:'Заявка с квиза приходит без собственника и объекта'},
+ {n:'reminders',have:true,need:['title','due_date','type','is_completed'],patch:[],
+  rules:{list:`${M} || owner = ${OW} || target_user = @request.auth.id`,view:`${M} || owner = ${OW} || target_user = @request.auth.id`,
+   create:M,update:`${M} || target_user = @request.auth.id`,delete:M},why:''},
+
+ {n:'charges',have:false,why:'Начисления: аренда + коммуналка за период',
+  fields:[{name:'lease',type:'relation',required:true,to:'leases'},{name:'owner',type:'relation',required:true,to:'owners'},
+   {name:'tenant',type:'relation',required:true,to:'tenants'},{name:'period',type:'text',required:true},
+   {name:'rent_kop',type:'number',required:true},{name:'utilities_kop',type:'number'},{name:'paid_kop',type:'number'},
+   {name:'status',type:'select',required:true,values:['due','paid','partial']}],
+  rules:{list:`${M} || owner = ${OW} || tenant = ${TN}`,view:`${M} || owner = ${OW} || tenant = ${TN}`,create:M,update:M,delete:M}},
+ {n:'payments',have:false,why:'Платёж жильца + квитанция файлом',
+  fields:[{name:'charge',type:'relation',required:true,to:'charges'},{name:'lease',type:'relation',required:true,to:'leases'},
+   {name:'tenant',type:'relation',required:true,to:'tenants'},{name:'amount_kop',type:'number',required:true},
+   {name:'paid_at',type:'date',required:true},{name:'status',type:'select',required:true,values:['pending','confirmed','rejected']},
+   {name:'receipt',type:'file',maxSize:8388608,mimeTypes:['image/jpeg','image/png','image/webp','application/pdf'],protected:true},
+   {name:'comment',type:'text'}],
+  rules:{list:`${M} || tenant = ${TN}`,view:`${M} || tenant = ${TN}`,create:`${M} || tenant = ${TN}`,update:M,delete:M}},
+ {n:'repairs',have:false,why:'Заявки на ремонт от жильца',
+  fields:[{name:'lease',type:'relation',to:'leases'},{name:'tenant',type:'relation',to:'tenants'},
+   {name:'object',type:'relation',to:'objects'},{name:'category',type:'select',required:true,values:['plumbing','electric','appliance','other']},
+   {name:'description',type:'text',required:true},{name:'urgency',type:'select',required:true,values:['normal','high']},
+   {name:'status',type:'select',required:true,values:['new','in_progress','done']}],
+  rules:{list:`${M} || tenant = ${TN} || object.owner = ${OW}`,view:`${M} || tenant = ${TN} || object.owner = ${OW}`,
+   create:`${M} || tenant = ${TN}`,update:M,delete:M}},
+ {n:'photo_reports',have:false,why:'Один фотоотчёт = вся квартира',
+  fields:[{name:'lease',type:'relation',required:true,to:'leases'},{name:'tenant',type:'relation',required:true,to:'tenants'},
+   {name:'object',type:'relation',required:true,to:'objects'},{name:'owner',type:'relation',required:true,to:'owners'},
+   {name:'period',type:'text',required:true},{name:'caption',type:'text',required:true},{name:'report_date',type:'date',required:true}],
+  rules:{list:`${M} || owner = ${OW} || tenant = ${TN}`,view:`${M} || owner = ${OW} || tenant = ${TN}`,
+   create:`${M} || tenant = ${TN}`,update:M,delete:M}},
+ {n:'report_photos',have:false,why:'Снимки помещений внутри отчёта',
+  fields:[{name:'report',type:'relation',required:true,to:'photo_reports'},{name:'owner',type:'relation',required:true,to:'owners'},
+   {name:'room',type:'select',required:true,values:['living','kitchen','bath','hall','balcony']},
+   {name:'image',type:'file',required:true,maxSize:5242880,mimeTypes:['image/jpeg','image/png','image/webp'],protected:true}],
+  rules:{list:`${M} || report.owner = ${OW} || report.tenant = ${TN}`,view:`${M} || report.owner = ${OW} || report.tenant = ${TN}`,
+   create:`${M} || report.tenant = ${TN}`,update:M,delete:M}},
+ {n:'ads',have:false,why:'Три рекламных варианта, любой можно скрыть',
+  fields:[{name:'slot',type:'number',required:true},{name:'enabled',type:'bool'},
+   {name:'audience',type:'select',required:true,values:['both','owner','tenant']},
+   {name:'tone',type:'select',required:true,values:['blue','green','amber','magenta']},
+   {name:'title',type:'text',required:true},{name:'body',type:'text',required:true},
+   {name:'cta',type:'text',required:true},{name:'url',type:'url'}],
+  rules:{list:'@request.auth.id != ""',view:'@request.auth.id != ""',create:M,update:M,delete:M}},
+ {n:'doc_templates',have:false,why:'Текст договора из вашего DOC',
+  fields:[{name:'kind',type:'select',required:true,values:['mgmt','lease','act']},{name:'name',type:'text',required:true},
+   {name:'body',type:'text',required:true},{name:'source',type:'text'}],
+  rules:{list:M,view:M,create:M,update:M,delete:M}},
+ {n:'signed_docs',have:false,why:'Подписанный документ с хешем и ПЭП',
+  fields:[{name:'kind',type:'select',required:true,values:['mgmt','lease','act']},{name:'title',type:'text',required:true},
+   {name:'lease',type:'relation',to:'leases'},{name:'owner_contract',type:'relation',to:'owner_contracts'},
+   {name:'owner',type:'relation',to:'owners'},{name:'body',type:'text',required:true},
+   {name:'signed_by',type:'text',required:true},{name:'doc_hash',type:'text',required:true},{name:'signed_at',type:'date',required:true}],
+  rules:{list:`${M} || owner = ${OW} || lease.tenant = ${TN}`,view:`${M} || owner = ${OW} || lease.tenant = ${TN}`,create:M,update:M,delete:M}}
+];
+const TRAPS=[
+ ['Серверные id, а не UUID','Приложение генерировало id через uuid и подставляло в связи → validation_missing_rel_records. Брать id только из ответа сервера.','no'],
+ ['Файловый токен для protected','Подписи и квитанции лежат protected. Нужен await pb.files.getToken(), не authStore.token.','no'],
+ ['autodate created/updated','Без них sort=-created даёт 400 и списки пустые. Генератор добавляет их в каждую новую коллекцию.','warn'],
+ ['fields.add(new Field(...))','Plain-объект в fields.add падает с «could not convert to core.Field». В правках используется new Field.','warn'],
+ ['users: список только свой','listRule = manager || id = @request.auth.id. Иначе жилец выгрузит всех пользователей.','no'],
+ ['Самоссылка leases.parent_lease','Создать коллекцию, сохранить, потом добавить поле — иначе ReferenceError.','warn'],
+ ['Скрипты .cjs','require при "type":"module" не работает. Переименовать seed и test в .cjs.','warn'],
+ ['Жильцу не видно ДУ','owner_contracts недоступна роли tenant — проверьте тестом изоляции.','no']
+];
+const MAP=[
+ ['Объект','objects','name, address, type, area, rooms, deal_type, rent_rate_kop','rent = rent_rate_kop/100'],
+ ['Собственник','owners','full_name, phone, email, passport_*','паспорт уходит в подстановку договора'],
+ ['Арендатор','tenants','full_name, phone, email, passport_*','паспорт жильца — тоже'],
+ ['Договор найма','leases','rent_rate_kop, deposit_kop, start_date, end_date, pay_day, status','делим копейки на 100'],
+ ['Договор ДУ','owner_contracts','t1,t2,t3,min_fee_kop,autoconfirm_days,duties,signed_*','жильцу не отдаём'],
+ ['Счётчик','meters','object, type, label, serial','label различает два теплосчётчика'],
+ ['Показание','meter_readings','meter, lease, owner, tenant, period, value, previous_value, is_initial, verified','is_initial=true — из акта'],
+ ['Тариф ЖКУ','utility_tariffs','service, rate_kop, unit, valid_from','берём последний по valid_from'],
+ ['Начисление','charges','lease, period, rent_kop, utilities_kop, paid_kop, status','utilities считаем по показаниям'],
+ ['Платёж + квитанция','payments','charge, amount_kop, paid_at, status, receipt(file)','multipart, receipt protected'],
+ ['Заявка на ремонт','repairs','lease, tenant, object, category, description, urgency, status','создаёт жилец'],
+ ['Фотоотчёт','photo_reports + report_photos','period, caption + room, image(file)','один отчёт — все помещения'],
+ ['Реклама','ads','slot, enabled, audience, tone, title, body, cta, url','три варианта'],
+ ['Шаблон договора','doc_templates','kind, name, body, source','текст из DOC'],
+ ['Подписанный документ','signed_docs','kind, title, body, signed_by, doc_hash, signed_at','ПЭП + хеш']
+];
+
+/* ---------- генератор миграций ---------- */
+const q=s=>"'"+String(s).replace(/'/g,"\\'")+"'";
+function fieldSrc(f,refs){
+ const p=[`name: ${q(f.name)}`,`type: ${q(f.type)}`];
+ if(f.required)p.push('required: true');
+ if(f.type==='relation')p.push(`collectionId: ${refs[f.to]}`,`maxSelect: 1`);
+ if(f.type==='select')p.push(`values: [${f.values.map(q).join(', ')}]`,'maxSelect: 1');
+ if(f.type==='file'){p.push('maxSelect: 1');if(f.maxSize)p.push(`maxSize: ${f.maxSize}`);
+  if(f.mimeTypes)p.push(`mimeTypes: [${f.mimeTypes.map(q).join(', ')}]`);if(f.protected)p.push('protected: true')}
+ return '      { '+p.join(', ')+' }';
+}
+function newCollectionMigration(c,idx){
+ const refs={};const lookups=[];
+ const deps=[...new Set(c.fields.filter(f=>f.type==='relation').map(f=>f.to))];
+ deps.forEach(d=>{refs[d]='ref_'+d;lookups.push(`  const ref_${d} = app.findCollectionByNameOrId(${q(d)}).id;`)});
+ const fields=[...c.fields.map(f=>fieldSrc(f,refs)),
+  "      { name: 'created', type: 'autodate', onCreate: true }",
+  "      { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }"];
+ return `// Миграция: коллекция ${c.n} — ${c.why}
+migrate((app) => {
+${lookups.join('\n')}
+  const c = new Collection({
+    name: ${q(c.n)},
+    type: 'base',
+    listRule: ${q(c.rules.list)},
+    viewRule: ${q(c.rules.view)},
+    createRule: ${q(c.rules.create)},
+    updateRule: ${q(c.rules.update)},
+    deleteRule: ${q(c.rules.delete)},
+    fields: [
+${fields.join(',\n')}
+    ],
+    indexes: [
+      'CREATE INDEX idx_${c.n}_created ON ${c.n} (created)'
+    ]
+  });
+  app.save(c);
+  console.log('✅ ${c.n}');
+}, (app) => {
+  try { app.delete(app.findCollectionByNameOrId(${q(c.n)})); } catch (e) {}
+});
+`;
+}
+function patchMigration(c){
+ const adds=c.patch.map(f=>{
+  const p=[`name: ${q(f.name)}`,`type: ${q(f.type)}`];
+  if(f.type==='select'&&f.values)p.push(`values: [${f.values.map(q).join(', ')}]`,'maxSelect: 1');
+  return `  c.fields.add(new Field({ ${p.join(', ')} }));`;}).join('\n');
+ const opt=(c.optional||[]).map(n=>`  try { const f = c.fields.getByName(${q(n)}); f.required = false; } catch (e) {}`).join('\n');
+ const rules=Object.entries(c.rules).map(([k,v])=>`  c.${k}Rule = ${q(v)};`).join('\n');
+ const removes=c.patch.map(f=>`    try { c.fields.remove(c.fields.getByName(${q(f.name)})); } catch (e) {}`).join('\n');
+ return `// Миграция: правки ${c.n}${c.why?' — '+c.why:''}
+migrate((app) => {
+  const c = app.findCollectionByNameOrId(${q(c.n)});
+${adds}
+${opt}
+${rules}
+  app.save(c);
+  console.log('✅ ${c.n} обновлена');
+}, (app) => {
+  try {
+    const c = app.findCollectionByNameOrId(${q(c.n)});
+${removes}
+    app.save(c);
+  } catch (e) {}
+});
+`;
+}
+function buildFiles(){
+ const out=[];let n=1700000010;
+ const missing=REQ.filter(c=>!c.have);
+ const patches=REQ.filter(c=>c.have&&(c.patch.length||c.optional||c.rules));
+ missing.forEach(c=>{out.push({name:`${n++}_add_${c.n}.js`,kind:'new',coll:c.n,why:c.why,code:newCollectionMigration(c)});});
+ patches.forEach(c=>{out.push({name:`${n++}_patch_${c.n}.js`,kind:'patch',coll:c.n,why:c.why||'правила доступа',code:patchMigration(c)});});
+ const stamp=new Date().toISOString().slice(0,10);
+ out.push({name:`${n++}_seed_cabinet_demo.js`,kind:'new',coll:'ads',why:'три рекламных варианта и тарифы ЖКУ',code:seedMigration(stamp)});
+ S.files=out;return out;
+}
+function seedMigration(stamp){
+ return `// Миграция: наполнение справочников для кабинетов
+migrate((app) => {
+  const ads = [
+    { slot: 1, enabled: true, audience: 'both', tone: 'green',
+      title: 'Клининг перед Новым годом — 20% для наших жильцов',
+      body: 'Партнёр escontrol уберёт квартиру за 2 500 ₽. Запись через управляющего, оплата после уборки.',
+      cta: 'Записаться', url: 'https://escontrol.ru/cleaning' },
+    { slot: 2, enabled: true, audience: 'owner', tone: 'blue',
+      title: 'Страхование квартиры на 1 млн ₽ — 4 900 ₽ в год',
+      body: 'Покрывает залив, пожар и ущерб соседям. Оформляется за один визит, документы в кабинет.',
+      cta: 'Оформить страховку', url: 'https://escontrol.ru/insurance' },
+    { slot: 3, enabled: true, audience: 'tenant', tone: 'magenta',
+      title: 'Мастер на час: 900 ₽ за выезд',
+      body: 'Повесить полку, поменять смеситель, собрать шкаф. Заявка через кабинет, приходим в течение суток.',
+      cta: 'Вызвать мастера', url: 'https://escontrol.ru/master' }
+  ];
+  ads.forEach(a => {
+    const r = new Record(app.findCollectionByNameOrId('ads'));
+    Object.keys(a).forEach(k => r.set(k, a[k]));
+    app.save(r);
+  });
+
+  const rates = [
+    { service: 'water_cold', rate_kop: 4550, unit: 'м³' },
+    { service: 'water_hot', rate_kop: 22000, unit: 'м³' },
+    { service: 'heat', rate_kop: 245000, unit: 'Гкал' },
+    { service: 'electricity', rate_kop: 750, unit: 'кВт·ч' }
+  ];
+  const tc = app.findCollectionByNameOrId('utility_tariffs');
+  rates.forEach(x => {
+    const r = new Record(tc);
+    r.set('service', x.service); r.set('rate_kop', x.rate_kop);
+    r.set('valid_from', '${stamp}');
+    try { r.set('unit', x.unit); } catch (e) {}
+    app.save(r);
+  });
+  console.log('✅ реклама и тарифы ЖКУ добавлены');
+}, (app) => {
+  try {
+    app.db().newQuery("DELETE FROM ads").execute();
+    app.db().newQuery("DELETE FROM utility_tariffs WHERE valid_from = '${stamp}'").execute();
+  } catch (e) {}
+});
+`;
+}
+
+/* ---------- сеть ---------- */
+function logAdd(m,p,s,b){S.log.unshift({m,p,s,b,t:Date.now()});if(S.log.length>60)S.log.pop();renderLog()}
+async function req(method,path,body,token,opts={}){
+ const url=S.url.replace(/\/+$/,'')+path;const h={};
+ if(!opts.form)h['Content-Type']='application/json';
+ if(token)h.Authorization=token;
+ let s=0,d=null,er=null;
+ try{const r=await fetch(url,{method,headers:h,body:opts.form?body:(body?JSON.stringify(body):undefined)});
+  s=r.status;const t=await r.text();try{d=t?JSON.parse(t):null}catch(e){d=t}}
+ catch(e){er=e.message||'сервер недоступен'}
+ logAdd(method,path,s,d??er);
+ return{ok:s>=200&&s<300,status:s,data:d,err:er};
+}
+async function auth(coll,email,pass){
+ for(const p of [`/api/collections/${coll}/auth-with-password`,`/api/collections/${coll}/records/auth-with-password`]){
+  const r=await req('POST',p,{identity:email,password:pass});
+  if(r.ok&&r.data?.token)return r;
+  if(r.status!==404)return r;
+ }
+ return{ok:false,status:0,err:'нет эндпоинта'};
+}
+
+/* ---------- рендер ---------- */
+function toast(m,k){const t=document.createElement('div');t.className='toast '+(k||'');t.innerHTML=`<span>${esc(m)}</span>`;
+ $('#toasts').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(10px)';setTimeout(()=>t.remove(),250)},4200)}
+function setStatus(cls,txt){const p=$('#status');p.className='pill '+(cls||'');p.lastElementChild.textContent=txt}
+function prog(p,t){$('#bar').style.width=Math.min(100,p)+'%';if(t)$('#barTxt').textContent=t}
+function renderLog(){
+ $('#log').innerHTML=S.log.map((e,i)=>{const c=e.s>=200&&e.s<300?'var(--green)':e.s>=400?'var(--red)':'var(--txt3)';
+  return `<div class="chip" data-i="${i}" style="justify-content:space-between;width:100%">
+   <span class="mono">${esc(e.m)} ${e.s||'ERR'}</span><b style="color:${c}">${esc(e.p.split('/').slice(-2).join('/'))}</b></div>`}).join('')
+  ||'<div class="hint">Запросов пока нет.</div>';
+ $$('#log .chip').forEach(c=>c.onclick=()=>{const e=S.log[+c.dataset.i];
+  const w=window.open('','_blank');if(!w){toast('Разрешите всплывающие окна','err');return}
+  w.document.write(`<pre style="font:12px/1.5 ui-monospace;padding:20px">${esc(e.m+' '+e.p+' → '+(e.s||'ERR')+'\n\n'+JSON.stringify(e.b,null,2))}</pre>`)})}
+function renderKpis(){
+ const total=REQ.length,missing=REQ.filter(c=>!c.have).length;
+ const have=S.scanned?REQ.filter(c=>S.schema&&S.schema[c.n]).length:null;
+ const pass=S.tests.filter(t=>t.state==='ok').length,fail=S.tests.filter(t=>t.state==='no').length;
+ $('#kpis').innerHTML=[
+  kpi('Коллекций нужно',total,'для трёх кабинетов','--blue'),
+  kpi(S.scanned?'Есть в базе':'Не проверено',S.scanned?have:'—',S.scanned?'не хватает '+(total-have):'нажмите «Проверить схему»','--cyan'),
+  kpi('Миграций собрано',S.files.length,'готовы к скачиванию','--lime'),
+  kpi('Тесты',S.tests.length?pass+' / '+S.tests.length:'—',fail?'провалено: '+fail:'после прогонов',fail?'--red':'--green')
+ ].join('');
+}
+function kpi(l,v,n,k){return `<div class="kpi" style="--k:var(${k})"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="n">${esc(n)}</div></div>`}
+function renderSchema(){
+ if(!S.scanned){return}
+ const rows=REQ.map(c=>{
+  const ex=S.schema[c.n];
+  const fields=ex?(ex.fields||[]).map(f=>f.name):[];
+  const missFields=c.have?[...c.need.filter(n=>!fields.includes(n)),...c.patch.map(f=>f.name).filter(n=>!fields.includes(n))]:c.fields.map(f=>f.name);
+  const noCreated=ex&&!fields.includes('created');
+  const rulesWarn=ex&&['list','view','create','update'].some(k=>{const r=ex[k+'Rule'];return r===null||r===undefined});
+  let st,txt;
+  if(!ex){st='<span class="tag no">нет</span>';txt='Коллекция отсутствует — нужна миграция'}
+  else if(missFields.length){st='<span class="tag warn">неполная</span>';txt='Не хватает полей: '+missFields.join(', ')}
+  else if(noCreated){st='<span class="tag warn">нет created</span>';txt='Нет autodate — sort=-created даст 400'}
+  else if(rulesWarn){st='<span class="tag warn">правила</span>';txt='Есть правило без значения — доступ только суперпользователю'}
+  else{st='<span class="tag ok">готова</span>';txt='Поля и правила на месте'}
+  return `<tr><td><b class="mono">${esc(c.n)}</b>${c.have?'':' <span class="tag info">новая</span>'}</td>
+   <td>${st}</td><td style="font-size:12px">${esc(txt)}</td><td style="font-size:12px;color:var(--txt2)">${esc(c.why||'—')}</td></tr>`}).join('');
+ $('#schema').innerHTML=`<div style="overflow:auto"><table><thead><tr><th>Коллекция</th><th>Состояние</th><th>Что не так</th><th>Зачем кабинетам</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+ $('#scanHint').textContent='прочитано коллекций: '+Object.keys(S.schema).length;
+}
+function renderRls(){
+ $('#rls').innerHTML=REQ.map(c=>{
+  const cell=r=>{
+   if(!r)return '<span class="tag">—</span>';
+   if(r===M)return '<span class="tag info">полный</span>';
+   if(r.includes(OW)&&r.includes(TN))return '<span class="tag ok">своё</span>';
+   if(r.includes(OW))return '<span class="tag ok">своё</span>';
+   if(r.includes(TN))return '<span class="tag ok">своё</span>';
+   if(r.includes('@request.auth.id != ""'))return '<span class="tag warn">все вошли</span>';
+   return '<span class="tag">нет</span>';
+  };
+  const own=c.rules.list.includes(OW)?cell(c.rules.list):'<span class="tag no">нет</span>';
+  const ten=c.rules.list.includes(TN)?cell(c.rules.list):'<span class="tag no">нет</span>';
+  return `<tr><td class="mono">${esc(c.n)}</td><td><span class="tag info">полный</span></td><td>${own}</td><td>${ten}</td></tr>`}).join('');
+}
+function renderFiles(){
+ const f=$('#mfilter').value;
+ const list=S.files.filter(x=>f==='all'||x.kind===f);
+ if(!list.length){$('#files').innerHTML='<div class="empty">Ничего не выбрано фильтром.</div>';return}
+ $('#files').innerHTML=list.map((x,i)=>`<div class="filecard">
+  <header><b>${esc(x.name)}</b><span class="tag ${x.kind==='new'?'info':'warn'}">${x.kind==='new'?'новая коллекция':'правка'}</span>
+   <span class="hint">${esc(x.why)}</span><div class="grow"></div>
+   <button class="btn sm" data-toggle="${i}">Показать код</button>
+   <button class="btn g sm" data-dl="${i}">Скачать</button></header>
+  <pre id="code-${i}" class="hidden">${esc(x.code)}</pre></div>`).join('');
+ $$('[data-toggle]').forEach(b=>b.onclick=()=>{const p=$('#code-'+b.dataset.toggle);
+  p.classList.toggle('hidden');b.textContent=p.classList.contains('hidden')?'Показать код':'Скрыть код'});
+ $$('[data-dl]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.dl];download(x.name,x.code);toast('Скачан '+x.name,'ok')});
+ $('#genHint').textContent=S.files.length+' файлов · кладите в pb_migrations и перезапускайте serve';
+}
+function renderTests(){
+ if(!S.tests.length)return;
+ $('#tests').innerHTML=S.tests.map(t=>{
+  const mark=t.state==='ok'?'✓':t.state==='no'?'✕':t.state==='skip'?'!':'…';
+  return `<div class="test"><div class="ic ${t.state}">${mark}</div>
+   <div><b>${esc(t.name)}</b><p>${t.msg}</p>${t.json&&S.showJson?`<pre>${esc(t.json)}</pre>`:''}</div>
+   <span class="tag ${t.state==='ok'?'ok':t.state==='no'?'no':'warn'}">${esc(t.tag||'')}</span></div>`}).join('');
+ renderChart();
+}
+function renderChart(){
+ const roles=['manager','owner','tenant','schema'];
+ const data=roles.map(r=>{const ts=S.tests.filter(t=>t.role===r);
+  return{r,ok:ts.filter(t=>t.state==='ok').length,all:ts.length}}).filter(x=>x.all);
+ if(!data.length){$('#chart').innerHTML='<div class="empty">Данных пока нет.</div>';$('#legend').innerHTML='';return}
+ const max=Math.max(...data.map(d=>d.all),1);
+ const NAME={manager:'Управляющий',owner:'Собственник',tenant:'Арендатор',schema:'Схема'};
+ $('#chart').innerHTML=data.map((d,i)=>{const h=Math.round(d.all/max*128)+6,c=hue(i);
+  const okH=Math.round(d.ok/max*128);
+  return `<div class="bar" title="${NAME[d.r]}: ${d.ok} из ${d.all}">
+   <span class="v" style="color:${c}">${d.ok}/${d.all}</span>
+   <div class="b" style="height:${h}px;background:color-mix(in srgb,${c} 22%,transparent);border:1.5px solid ${c}">
+    <div style="position:absolute;left:0;right:0;bottom:0;height:${okH}px;background:${c}"></div></div>
+   <span class="n">${NAME[d.r]}</span></div>`}).join('');
+ $('#legend').innerHTML=data.map((d,i)=>`<span><i style="background:${hue(i)}"></i>${NAME[d.r]}: ${d.ok} прошло, ${d.all-d.ok} нет</span>`).join('');
+}
+function renderMap(){
+ $('#mapWrap').innerHTML=`<table><thead><tr><th>Сущность кабинета</th><th>Коллекция</th><th>Поля</th><th>Примечание</th></tr></thead><tbody>
+  ${MAP.map(([a,b,c,d])=>`<tr><td><b>${esc(a)}</b></td><td class="mono">${esc(b)}</td><td style="font-size:12px">${esc(c)}</td><td style="font-size:12px;color:var(--txt2)">${esc(d)}</td></tr>`).join('')}
+  </tbody></table>`;
+ $('#adapter').textContent=ADAPTER;
+}
+function renderTraps(){
+ $('#traps').innerHTML=TRAPS.map(([t,d,k])=>`<div class="notice ${k==='no'?'err':'warn'}" style="margin-bottom:8px">
+  <span>${k==='no'?'⚠':'ℹ'}</span><div><b>${esc(t)}</b>${esc(d)}</div></div>`).join('');
+}
+function download(name,text,type){const b=new Blob([text],{type:type||'text/javascript;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+
+/* ---------- действия ---------- */
+async function connect(){
+ S.url=$('#url').value.trim();
+ if(!/^https?:\/\//.test(S.url)){toast('Адрес должен начинаться с http://','err');return}
+ setStatus('','подключение…');
+ const h=await req('GET','/api/health');
+ if(!h.ok){setStatus('bad','сервер недоступен');
+  $('#connMsg').innerHTML=`<div class="notice err"><span>⚠</span><div><b>Нет связи</b>${esc(h.err||'HTTP '+h.status)}. Запустите <code>.\\pocketbase.exe serve</code>.</div></div>`;return}
+ const a=await auth('_superusers',$('#suEmail').value.trim(),$('#suPass').value);
+ if(!a.ok){setStatus('bad','суперпользователь не вошёл');
+  $('#connMsg').innerHTML=`<div class="notice err"><span>⚠</span><div><b>Вход не выполнен</b>${esc(a.data?.message||a.err||'HTTP '+a.status)}. Проверьте email и пароль суперпользователя.</div></div>`;return}
+ S.su=a.data.token;S.suId=a.data.record?.id;
+ setStatus('ok','подключено · суперпользователь');
+ $('#connMsg').innerHTML='<div class="notice ok"><span>✓</span><div><b>Связь есть</b>Можно читать схему и прогонять тесты.</div></div>';
+ save();await scan();
+}
+async function scan(){
+ if(!S.su){toast('Сначала подключитесь суперпользователем','err');return}
+ prog(10,'Читаю коллекции…');
+ const r=await req('GET','/api/collections?perPage=200',null,S.su);
+ if(!r.ok){toast('Схема не прочитана: HTTP '+(r.status||'ERR'),'err');prog(0,'Не удалось прочитать схему');return}
+ S.schema={};(r.data.items||[]).forEach(c=>S.schema[c.name]=c);
+ S.scanned=true;renderSchema();renderKpis();prog(100,'Схема прочитана: '+Object.keys(S.schema).length+' коллекций');
+ toast('Схема прочитана','ok');
+}
+function gen(){buildFiles();renderFiles();renderKpis();prog(100,'Собрано миграций: '+S.files.length);toast('Миграции собрано: '+S.files.length,'ok')}
+function dlAll(){
+ if(!S.files.length)buildFiles();
+ S.files.forEach((f,i)=>setTimeout(()=>download(f.name,f.code),i*350));
+ toast('Скачивание '+S.files.length+' файлов. Разрешите множественные загрузки, если браузер спросит.','ok');
+}
+function addTest(role,name,state,msg,tag,json){
+ S.tests.push({role,name,state,msg,tag,json:json?JSON.stringify(json,null,2):''});renderTests();renderKpis();
+}
+async function run(){
+ if(S.running)return;
+ if(!S.su){toast('Нужно подключение суперпользователем','err');return}
+ S.running=true;S.tests=[];renderTests();
+ $('#run').disabled=$('#run2').disabled=true;
+ const step=async(i,n,fn)=>{prog(Math.round(i/n*100),'Тест '+i+' из '+n);await fn()};
+ const N=16;let i=0;
+ await step(++i,N,async()=>{const h=await req('GET','/api/health');
+  addTest('schema','Доступность сервера',h.ok?'ok':'no',h.ok?'<code>/api/health</code> отвечает.':esc(h.err||'HTTP '+h.status),'health')});
+ const creds={manager:[$('#mEmail').value,$('#mPass').value],owner:[$('#oEmail').value,$('#oPass').value],tenant:[$('#tEmail').value,$('#tPass').value]};
+ for(const role of ['manager','owner','tenant']){
+  await step(++i,N,async()=>{
+   const a=await auth('users',creds[role][0],creds[role][1]);
+   if(a.ok){S.tok[role]=a.data.token;const rec=a.data.record||{};
+    if(role==='owner')S.ids.owner=rec.owner||'';if(role==='tenant')S.ids.tenant=rec.tenant||'';
+    addTest(role,'Вход: '+role,'ok',`Роль в записи: <code>${esc(rec.role||'—')}</code>, привязка: <code>${esc(rec.owner||rec.tenant||'—')}</code>`,'auth')}
+   else addTest(role,'Вход: '+role,'no',esc(a.data?.message||a.err||'HTTP '+a.status)+'. Проверьте учётку из seed.','auth',a.data)});
+ }
+ await step(++i,N,async()=>{
+  const broken=[];const names=Object.keys(S.schema||{}).filter(n=>!n.startsWith('_'));
+  for(const n of names){const r=await req('GET',`/api/collections/${n}/records?page=1&perPage=1&sort=-created`,null,S.su,{silent:true});
+   if(r.status===400)broken.push(n)}
+  addTest('schema','Сортировка по created',broken.length?'no':'ok',
+   broken.length?'HTTP 400 в '+broken.length+' коллекциях: <code>'+esc(broken.slice(0,8).join(', '))+'</code> — нет autodate-полей.'
+    :'Все коллекции принимают <code>sort=-created</code>.','autodate')});
+ await step(++i,N,async()=>{
+  if(!S.tok.manager)return addTest('manager','Чтение объектов','skip','Нет токена управляющего.','');
+  const r=await req('GET','/api/collections/objects/records?perPage=5&sort=-created',null,S.tok.manager);
+  addTest('manager','Чтение объектов',r.ok?'ok':'no',r.ok?'Видит записей: '+(r.data.totalItems??0):esc(r.data?.message||'HTTP '+r.status),'objects',r.data)});
+ await step(++i,N,async()=>{
+  if(!S.tok.owner)return addTest('owner','Изоляция объектов','skip','Нет токена собственника.','');
+  const r=await req('GET','/api/collections/objects/records?perPage=50',null,S.tok.owner);
+  if(!r.ok)return addTest('owner','Изоляция объектов','no',esc(r.data?.message||'HTTP '+r.status),'rls');
+  const items=r.data.items||[];const bad=items.filter(o=>o.owner!==S.ids.owner);
+  addTest('owner','Изоляция объектов',bad.length?'no':'ok',
+   bad.length?'Видит '+bad.length+' чужих объектов — правило течёт.':'Видит только свои: '+items.length+' шт.','rls')});
+ await step(++i,N,async()=>{
+  if(!S.tok.tenant)return addTest('tenant','Изоляция договоров','skip','Нет токена арендатора.','');
+  const r=await req('GET','/api/collections/leases/records?perPage=50',null,S.tok.tenant);
+  if(!r.ok)return addTest('tenant','Изоляция договоров','no',esc(r.data?.message||'HTTP '+r.status),'rls');
+  const items=r.data.items||[];const bad=items.filter(l=>l.tenant!==S.ids.tenant);
+  addTest('tenant','Изоляция договоров',bad.length?'no':'ok',
+   bad.length?'Видит '+bad.length+' чужих договоров.':'Видит только свой: '+items.length+' шт.','rls')});
+ await step(++i,N,async()=>{
+  if(!S.tok.tenant)return addTest('tenant','Доступ к договорам ДУ','skip','Нет токена арендатора.','');
+  const r=await req('GET','/api/collections/owner_contracts/records?perPage=50',null,S.tok.tenant);
+  const items=r.ok?(r.data.items||[]):[];
+  addTest('tenant','Жильцу не видны договоры ДУ',items.length?'no':'ok',
+   items.length?'Жилец видит '+items.length+' договоров ДУ — условия вознаграждения утекают.'
+    :'Пусто или отказ (HTTP '+r.status+') — как и должно быть.','privacy')});
+ await step(++i,N,async()=>{
+  if(!S.tok.tenant)return addTest('tenant','Список пользователей закрыт','skip','Нет токена арендатора.','');
+  const r=await req('GET','/api/collections/users/records?perPage=50',null,S.tok.tenant);
+  const items=r.ok?(r.data.items||[]):[];
+  const foreign=items.filter(u=>u.id!==S.ids.tenant&&u.tenant!==S.ids.tenant);
+  addTest('tenant','Список пользователей закрыт',foreign.length?'no':'ok',
+   foreign.length?'Жилец видит '+foreign.length+' чужих учётных записей с email.'
+    :'Видит только себя ('+items.length+' шт.) или отказ.','privacy')});
+ await step(++i,N,async()=>{
+  if(!S.tok.manager)return addTest('manager','Заявка без собственника','skip','Нет токена управляющего.','');
+  const r=await req('POST','/api/collections/leads/records',{status:'new',source:'Тест моста',contact_name:'Проверка',contact_phone:'+79130000000'},S.tok.manager);
+  if(r.ok){await req('DELETE','/api/collections/leads/records/'+r.data.id,null,S.tok.manager);
+   addTest('manager','Заявка без собственника и объекта','ok','Создана и удалена — поля необязательные.','leads')}
+  else addTest('manager','Заявка без собственника и объекта','no',
+   'HTTP '+r.status+': '+esc(JSON.stringify(r.data?.data||r.data?.message||''))+' — owner/object всё ещё обязательные.','leads',r.data)});
+ await step(++i,N,async()=>{
+  if(!S.tok.owner||!S.ids.owner)return addTest('owner','Правка своего паспорта','skip','Нет токена или привязки собственника.','');
+  const r=await req('PATCH','/api/collections/owners/records/'+S.ids.owner,{registration_address:'г. Новосибирск, ул. Проверочная, 1'},S.tok.owner);
+  addTest('owner','Собственник правит свой паспорт',r.ok?'ok':'no',
+   r.ok?'PATCH прошёл — самоуслуживание работает.':'HTTP '+r.status+' — updateRule разрешён только менеджеру.','selfservice',r.data)});
+ await step(++i,N,async()=>{
+  if(!S.tok.tenant||!S.ids.tenant)return addTest('tenant','Передача показания','skip','Нет токена или привязки арендатора.','');
+  const ls=await req('GET','/api/collections/leases/records?perPage=1',null,S.tok.tenant);
+  const lease=(ls.data?.items||[])[0];
+  if(!lease)return addTest('tenant','Передача показания','skip','У арендатора нет договора в базе.','');
+  const ms=await req('GET',`/api/collections/meters/records?perPage=1&filter=${encodeURIComponent('object="'+lease.object+'"')}`,null,S.tok.manager||S.su);
+  const meter=(ms.data?.items||[])[0];
+  if(!meter)return addTest('tenant','Передача показания','skip','Нет счётчика у объекта.','');
+  const body={meter:meter.id,lease:lease.id,owner:lease.owner,tenant:lease.tenant,
+   period:new Date().toISOString(),value:100,previous_value:90};
+  const r=await req('POST','/api/collections/meter_readings/records',body,S.tok.tenant);
+  if(r.ok){await req('DELETE','/api/collections/meter_readings/records/'+r.data.id,null,S.su);
+   addTest('tenant','Передача показания жильцом','ok','Создано и удалено. Поля совпадают со схемой.','readings')}
+  else addTest('tenant','Передача показания жильцом','no','HTTP '+r.status+': '+esc(JSON.stringify(r.data?.data||r.data?.message||'')),'readings',r.data)});
+ await step(++i,N,async()=>{
+  const need=['charges','payments','repairs','photo_reports','report_photos','ads','doc_templates','signed_docs'];
+  const miss=need.filter(n=>!S.schema||!S.schema[n]);
+  addTest('schema','Коллекции кабинетов',miss.length?'no':'ok',
+   miss.length?'Отсутствуют: <code>'+esc(miss.join(', '))+'</code>. Соберите и примените миграции.'
+    :'Все на месте — начисления, квитанции, фотоотчёты, ремонт, реклама, документы.','coverage')});
+ await step(++i,N,async()=>{
+  const r=await req('POST','/api/files/token',{},S.tok.manager||S.tok.tenant||S.su);
+  addTest('schema','Файловый токен для protected',r.ok?'ok':'no',
+   r.ok?'<code>/api/files/token</code> выдаёт токен — используйте его в getURL, не auth-токен.'
+    :'HTTP '+r.status+' — защищённые файлы не откроются.','files',r.data)});
+ await step(++i,N,async()=>{
+  const rates=await req('GET','/api/collections/utility_tariffs/records?perPage=20&sort=-valid_from',null,S.tok.tenant||S.su);
+  const items=rates.data?.items||[];
+  const services=[...new Set(items.map(x=>x.service))];
+  const need=['water_cold','water_hot','heat','electricity'];
+  const miss=need.filter(s=>!services.includes(s));
+  addTest('tenant','Тарифы ЖКУ для расчёта',miss.length?'no':'ok',
+   miss.length?'Нет тарифов: <code>'+esc(miss.join(', '))+'</code> — коммуналку не посчитать.'
+    :'Тарифы есть по всем услугам, жилец их видит.','utilities')});
+ await step(++i,N,async()=>{
+  const acts=await req('GET','/api/collections/handover_acts/records?perPage=5',null,S.su);
+  const cnt=(acts.data?.items||[]).length;
+  const rd=await req('GET','/api/collections/meter_readings/records?perPage=200',null,S.su);
+  const items=rd.data?.items||[];
+  const hasInitialFlag=S.schema?.meter_readings&&(S.schema.meter_readings.fields||[]).some(f=>f.name==='is_initial');
+  addTest('schema','Начальные показания из акта',hasInitialFlag?'ok':'no',
+   hasInitialFlag?'Поле <code>is_initial</code> есть. Актов в базе: '+cnt+', показаний: '+items.length+'.'
+    :'Нет поля <code>is_initial</code> — не отличить показания акта от переданных жильцом. Актов: '+cnt+'.','initial')});
+ S.running=false;$('#run').disabled=$('#run2').disabled=false;
+ const pass=S.tests.filter(t=>t.state==='ok').length;
+ prog(100,'Пройдено '+pass+' из '+S.tests.length);
+ toast('Прогоны завершены: '+pass+' / '+S.tests.length,pass===S.tests.length?'ok':'err');
+}
+
+/* ---------- адаптер ---------- */
+const ADAPTER=`/* escontrol · слой совместимости с PocketBase 0.43
+   Вставьте в прототип кабинетов и замените демо-функции на эти.
+   Требует: применённые миграции из этого инструмента. */
+
+const PB_URL = 'http://127.0.0.1:8090';
+let TOKEN = '';           // токен вошедшего пользователя
+let FILE_TOKEN = '';      // отдельный токен для protected-файлов
+
+async function api(method, path, body, isForm) {
+  const h = {};
+  if (!isForm) h['Content-Type'] = 'application/json';
+  if (TOKEN) h.Authorization = TOKEN;
+  const res = await fetch(PB_URL + path, {
+    method, headers: h, body: isForm ? body : (body ? JSON.stringify(body) : undefined)
+  });
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null } catch (e) { data = text }
+  if (!res.ok) { const err = new Error(data?.message || 'HTTP ' + res.status); err.status = res.status; err.fields = data?.data || {}; throw err }
+  return data;
+}
+
+async function login(email, password) {
+  const d = await api('POST', '/api/collections/users/auth-with-password', { identity: email, password });
+  TOKEN = d.token; FILE_TOKEN = '';
+  return d.record;                     // { id, email, role, owner, tenant, full_name }
+}
+
+async function fileToken() {
+  if (!FILE_TOKEN) FILE_TOKEN = (await api('POST', '/api/files/token', {})).token;
+  return FILE_TOKEN;
+}
+async function fileUrl(record, filename) {
+  const t = await fileToken();
+  return PB_URL + '/api/files/' + record.collectionName + '/' + record.id + '/' + filename + '?token=' + encodeURIComponent(t);
+}
+
+const rub  = kop => Math.round((kop || 0) / 100);
+const kop  = rub_ => Math.round((rub_ || 0) * 100);
+
+/* --- мапперы: сервер -> кабинет --- */
+const mapObject = r => ({ id: r.id, owner: r.owner, name: r.name, address: r.address, type: r.type,
+  area: r.area, rooms: r.rooms, deal_type: r.deal_type, status: r.status, rent: rub(r.rent_rate_kop) });
+const mapLease  = r => ({ id: r.id, object: r.object, tenant: r.tenant, owner: r.owner,
+  rent: rub(r.rent_rate_kop), deposit: rub(r.deposit_kop),
+  start_date: r.start_date, end_date: r.end_date, pay_day: r.pay_day, status: r.status });
+const mapMgmt   = r => ({ id: r.id, owner: r.owner, date_from: r.date_from, date_to: r.date_to,
+  t1: r.t1, t2: r.t2, t3: r.t3, min: rub(r.min_fee_kop), auto: r.autoconfirm_days,
+  duties: r.duties || [], status: r.status, signed_owner: r.signed_owner, signed_manager: r.signed_manager });
+const mapMeter  = r => ({ id: r.id, object: r.object, type: r.type, label: r.label || r.type, serial: r.serial });
+const mapRead   = r => ({ id: r.id, meter: r.meter, lease: r.lease, object: r.object, owner: r.owner, tenant: r.tenant,
+  type: r.type, value: r.value, previous_value: r.previous_value, period: r.period,
+  initial: !!r.is_initial, verified: !!r.verified, anomaly: !!r.anomaly });
+const mapCharge = r => ({ id: r.id, lease: r.lease, period: r.period,
+  rent: rub(r.rent_kop), utilities: rub(r.utilities_kop), paid: rub(r.paid_kop), status: r.status });
+
+/* --- загрузка кабинета --- */
+async function loadManager() {
+  const [owners, objects, tenants, leases, mgmt, meters, readings, charges, repairs, reports, ads, rates] = await Promise.all([
+    api('GET', '/api/collections/owners/records?perPage=200'),
+    api('GET', '/api/collections/objects/records?perPage=200&sort=-created'),
+    api('GET', '/api/collections/tenants/records?perPage=200'),
+    api('GET', '/api/collections/leases/records?perPage=200'),
+    api('GET', '/api/collections/owner_contracts/records?perPage=200'),
+    api('GET', '/api/collections/meters/records?perPage=300'),
+    api('GET', '/api/collections/meter_readings/records?perPage=500&sort=-period'),
+    api('GET', '/api/collections/charges/records?perPage=300&sort=-period'),
+    api('GET', '/api/collections/repairs/records?perPage=200&sort=-created'),
+    api('GET', '/api/collections/photo_reports/records?perPage=100&sort=-report_date'),
+    api('GET', '/api/collections/ads/records?perPage=10&sort=slot'),
+    api('GET', '/api/collections/utility_tariffs/records?perPage=50&sort=-valid_from')
+  ]);
+  return {
+    owners: owners.items, objects: objects.items.map(mapObject), tenants: tenants.items,
+    leases: leases.items.map(mapLease), mgmt: mgmt.items.map(mapMgmt),
+    meters: meters.items.map(mapMeter), readings: readings.items.map(mapRead),
+    charges: charges.items.map(mapCharge), repairs: repairs.items, reports: reports.items, ads: ads.items,
+    util: latestRates(rates.items)
+  };
+}
+function latestRates(items) {
+  const out = {};
+  items.forEach(r => { if (!out[r.service]) out[r.service] = (r.rate_kop || 0) / 100 });
+  return out;   // { water_cold: 45.5, water_hot: 220, heat: 2450, electricity: 7.5 }
+}
+async function loadOwner(ownerId) {
+  const f = encodeURIComponent('owner="' + ownerId + '"');
+  const [objects, leases, readings, mgmt, reports] = await Promise.all([
+    api('GET', '/api/collections/objects/records?perPage=200&filter=' + f),
+    api('GET', '/api/collections/leases/records?perPage=200&filter=' + f),
+    api('GET', '/api/collections/meter_readings/records?perPage=500&filter=' + f),
+    api('GET', '/api/collections/owner_contracts/records?perPage=10&filter=' + f),
+    api('GET', '/api/collections/photo_reports/records?perPage=100&filter=' + f)
+  ]);
+  const me = await api('GET', '/api/collections/owners/records/' + ownerId);
+  return { me, objects: objects.items.map(mapObject), leases: leases.items.map(mapLease),
+    readings: readings.items.map(mapRead), mgmt: mgmt.items.map(mapMgmt), reports: reports.items };
+}
+async function loadTenant(tenantId) {
+  const f = encodeURIComponent('tenant="' + tenantId + '"');
+  const [leases, readings, charges, payments, repairs, reports] = await Promise.all([
+    api('GET', '/api/collections/leases/records?perPage=10&filter=' + f),
+    api('GET', '/api/collections/meter_readings/records?perPage=300&filter=' + f),
+    api('GET', '/api/collections/charges/records?perPage=100&filter=' + f),
+    api('GET', '/api/collections/payments/records?perPage=100&filter=' + f),
+    api('GET', '/api/collections/repairs/records?perPage=100&filter=' + f),
+    api('GET', '/api/collections/photo_reports/records?perPage=50&filter=' + f)
+  ]);
+  const me = await api('GET', '/api/collections/tenants/records/' + tenantId);
+  const lease = leases.items[0];
+  const meters = lease ? (await api('GET', '/api/collections/meters/records?perPage=50&filter=' +
+    encodeURIComponent('object="' + lease.object + '"'))).items.map(mapMeter) : [];
+  const act = lease ? (await api('GET', '/api/collections/handover_acts/records?perPage=1&filter=' +
+    encodeURIComponent('lease="' + lease.id + '"'))).items[0] : null;
+  return { me, lease: lease ? mapLease(lease) : null, meters, act,
+    readings: readings.items.map(mapRead), charges: charges.items.map(mapCharge),
+    payments: payments.items, repairs: repairs.items, reports: reports.items };
+}
+
+/* --- запись: начальные показания в акте (управляющий) --- */
+async function signActWithInitialReadings(lease, meters, values, actDate, items) {
+  const act = await api('POST', '/api/collections/handover_acts/records',
+    { lease: lease.id, owner: lease.owner, date: actDate, notes: 'Опись: ' + items + ' позиций' });
+  for (const m of meters) {
+    await api('POST', '/api/collections/meter_readings/records', {
+      meter: m.id, lease: lease.id, owner: lease.owner, tenant: lease.tenant,
+      period: actDate, value: Number(values[m.id]), previous_value: null,
+      is_initial: true, verified: true, anomaly: false
+    });
+  }
+  return act;
+}
+
+/* --- запись: показание жильца --- */
+async function submitReading(lease, meter, value, previous) {
+  return api('POST', '/api/collections/meter_readings/records', {
+    meter: meter.id, lease: lease.id, owner: lease.owner, tenant: lease.tenant,
+    period: new Date().toISOString(), value: Number(value), previous_value: Number(previous),
+    is_initial: false, verified: false,
+    anomaly: previous > 0 && ((value - previous) / previous * 100) > 60
+  });
+}
+
+/* --- запись: платёж с квитанцией (multipart) --- */
+async function submitPayment(charge, amountRub, paidAt, file, comment) {
+  const fd = new FormData();
+  fd.append('charge', charge.id); fd.append('lease', charge.lease); fd.append('tenant', charge.tenant);
+  fd.append('amount_kop', String(kop(amountRub)));
+  fd.append('paid_at', paidAt); fd.append('status', 'pending');
+  if (comment) fd.append('comment', comment);
+  if (file) fd.append('receipt', file);
+  return api('POST', '/api/collections/payments/records', fd, true);
+}
+
+/* --- запись: фотоотчёт всей квартиры --- */
+async function submitPhotoReport(lease, period, caption, reportDate, roomFiles) {
+  const rep = await api('POST', '/api/collections/photo_reports/records',
+    { lease: lease.id, tenant: lease.tenant, object: lease.object, owner: lease.owner,
+      period, caption, report_date: reportDate });
+  for (const [room, file] of Object.entries(roomFiles)) {
+    const fd = new FormData();
+    fd.append('report', rep.id); fd.append('owner', lease.owner);
+    fd.append('room', room); fd.append('image', file);
+    await api('POST', '/api/collections/report_photos/records', fd, true);
+  }
+  return rep;
+}
+
+/* --- расчёт коммуналки по показаниям и тарифам --- */
+function utilities(readings, rates, area, fixedPerM2, period) {
+  const lines = readings
+    .filter(r => !r.initial && r.period.slice(0, 7) === period)
+    .map(r => {
+      const cons = Math.max(0, r.value - (r.previous_value || 0));
+      const rate = rates[r.type] || 0;
+      return { label: r.label, type: r.type, cons, rate, amount: cons * rate };
+    });
+  const meters = lines.reduce((s, x) => s + x.amount, 0);
+  const fixed = (area || 0) * (fixedPerM2 || 0);
+  return { lines, meters, fixed, total: meters + fixed };
+}
+
+/* --- вознаграждение ДУ: только управляющий меняет шкалу --- */
+function fee(rentRub, paidRentRub, tar) {
+  const pct = rentRub < 20000 ? tar.t1 : rentRub <= 30000 ? tar.t2 : tar.t3;
+  const base = Math.max(0, paidRentRub || 0);
+  if (!base) return { fee: 0, pct, base: 0 };
+  const share = Math.min(1, base / rentRub);
+  return { fee: Math.max(Math.round(tar.min * share), Math.round(rentRub * pct / 100 * share)), pct, base };
+}
+`;
+
+/* ---------- хранение ---------- */
+function save(){try{localStorage.setItem('escontrol.bridge',JSON.stringify({url:S.url,su:$('#suEmail').value,
+ m:$('#mEmail').value,o:$('#oEmail').value,t:$('#tEmail').value,theme:document.documentElement.dataset.theme,
+ accent:$('#accent').value,pad:$('#pad').value,fs:$('#fs').value,hints:S.hints,showJson:S.showJson}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('escontrol.bridge')||'{}');
+ if(d.url)$('#url').value=d.url;if(d.su)$('#suEmail').value=d.su;if(d.m)$('#mEmail').value=d.m;
+ if(d.o)$('#oEmail').value=d.o;if(d.t)$('#tEmail').value=d.t;
+ if(d.theme)document.documentElement.dataset.theme=d.theme;
+ if(d.accent){$('#accent').value=d.accent;document.documentElement.style.setProperty('--accent',d.accent)}
+ if(d.pad){$('#pad').value=d.pad;$('#padV').textContent=d.pad;document.documentElement.style.setProperty('--pad',d.pad+'px')}
+ if(d.fs){$('#fs').value=d.fs;$('#fsV').textContent=d.fs;document.documentElement.style.setProperty('--fs',d.fs+'px')}
+ S.hints=d.hints!==false;S.showJson=!!d.showJson;
+ $('#hints').classList.toggle('on',S.hints);$('#showJson').classList.toggle('on',S.showJson);
+ $('#dark').classList.toggle('on',document.documentElement.dataset.theme==='dark');
+ S.url=$('#url').value}catch(e){}}
+
+/* ---------- привязки ---------- */
+function bind(){
+ $('#connect').onclick=connect;
+ $('#disconnect').onclick=()=>{S.su=null;S.tok={manager:'',owner:'',tenant:''};S.schema=null;S.scanned=false;
+  setStatus('','не подключено');$('#connMsg').innerHTML='';$('#schema').innerHTML='<div class="empty">Схема сброшена.</div>';
+  renderKpis();prog(0,'Сессия сброшена');toast('Сессия сброшена')};
+ $('#url').onchange=e=>{S.url=e.target.value.trim();save()};
+ ['suEmail','mEmail','oEmail','tEmail'].forEach(id=>$('#'+id).onchange=save);
+ $('#scan').onclick=$('#scan2').onclick=scan;
+ $('#gen').onclick=$('#gen2').onclick=gen;
+ $('#dlAll').onclick=$('#dlAll2').onclick=dlAll;
+ $('#run').onclick=$('#run2').onclick=run;
+ $('#clear').onclick=()=>{S.tests=[];$('#tests').innerHTML='<div class="empty">Результаты очищены.</div>';
+  $('#chart').innerHTML='<div class="empty">Данных пока нет.</div>';$('#legend').innerHTML='';renderKpis();prog(0,'Очищено')};
+ $('#logClear').onclick=()=>{S.log=[];renderLog()};
+ $('#mfilter').onchange=renderFiles;
+ $('#pad').oninput=e=>{document.documentElement.style.setProperty('--pad',e.target.value+'px');$('#padV').textContent=e.target.value;save()};
+ $('#fs').oninput=e=>{document.documentElement.style.setProperty('--fs',e.target.value+'px');$('#fsV').textContent=e.target.value;save()};
+ $('#accent').oninput=e=>{document.documentElement.style.setProperty('--accent',e.target.value);save()};
+ $('#dark').onclick=e=>{const on=e.currentTarget.classList.toggle('on');document.documentElement.dataset.theme=on?'dark':'light';save();renderChart()};
+ $('#showJson').onclick=e=>{S.showJson=e.currentTarget.classList.toggle('on');save();renderTests()};
+ $('#hints').onclick=e=>{S.hints=e.currentTarget.classList.toggle('on');$$('.tip').forEach(t=>t.classList.toggle('hide',!S.hints));save()};
+ $('#copyAdapter').onclick=async()=>{try{await navigator.clipboard.writeText(ADAPTER);toast('Код скопирован в буфер','ok')}
+  catch(e){const ta=document.createElement('textarea');ta.value=ADAPTER;document.body.appendChild(ta);ta.select();
+   try{document.execCommand('copy');toast('Код скопирован','ok')}catch(_){toast('Не удалось скопировать — выделите текст вручную','err')}ta.remove()}};
+ $('#dlAdapter').onclick=()=>{download('pb-adapter.js',ADAPTER);toast('pb-adapter.js сохранён','ok')};
+}
+function tick(){const d=new Date();
+ $('#clock').lastElementChild.textContent=d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('ru-RU')}
+load();bind();renderKpis();renderRls();renderMap();renderTraps();renderLog();tick();setInterval(tick,1000);
+buildFiles();renderFiles();
+})();
+</script>
+</body>
+</html>
