@@ -6,7 +6,22 @@ export interface Property {
   area: number;
   rooms: number;
   ownerId: string; // привязка к собственнику
+  dealType: 'managed' | 'one_time';
   notes: string;
+  createdAt: string;
+}
+
+export interface Lead {
+  id: string;
+  ownerId: string;
+  objectId: string;
+  status: 'new' | 'in_progress' | 'converted' | 'lost';
+  source?: string;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  notes?: string;
+  expectedRentKop?: number;
   createdAt: string;
 }
 
@@ -134,7 +149,7 @@ export interface User {
   id: string;
   login: string;
   password: string;
-  role: 'admin' | 'tenant' | 'owner';
+  role: 'manager' | 'tenant' | 'owner';
   tenantId?: string;
   ownerId?: string;
   name: string;

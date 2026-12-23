@@ -1,0 +1,116 @@
+﻿
+src\App.tsx:3:import { v4 as uuidv4 } from 'uu
+id';
+src\App.tsx:73:    { id: uuidv4(), name: 'Дива
+н', category: 'furniture', checked: false },
+src\App.tsx:74:    { id: uuidv4(), name: 'Стол
+ обеденный', category: 'furniture', checked: f
+alse },
+src\App.tsx:75:    { id: uuidv4(), name: 'Стул
+ья (4 шт)', category: 'furniture', checked: fa
+lse },
+src\App.tsx:76:    { id: uuidv4(), name: 'Кров
+ать двуспальная', category: 'furniture', check
+ed: false },
+src\App.tsx:77:    { id: uuidv4(), name: 'Шкаф
+', category: 'furniture', checked: false },
+src\App.tsx:78:    { id: uuidv4(), name: 'Теле
+визор', category: 'appliances', checked: false
+ },
+src\App.tsx:79:    { id: uuidv4(), name: 'Холо
+дильник', category: 'appliances', checked: fal
+se },
+src\App.tsx:80:    { id: uuidv4(), name: 'Стир
+альная машина', category: 'appliances', checke
+d: false },
+src\App.tsx:81:    { id: uuidv4(), name: 'Микр
+оволновка', category: 'appliances', checked: f
+alse },
+src\App.tsx:82:    { id: uuidv4(), name: 'Конд
+иционер', category: 'appliances', checked: fal
+se },
+src\App.tsx:83:    { id: uuidv4(), name: 'Ключ
+и от квартиры', category: 'other', checked: fa
+lse },
+src\App.tsx:84:    { id: uuidv4(), name: 'Пуль
+т от ТВ', category: 'other', checked: false },
+src\App.tsx:94:    if (newItem.trim()) { setIt
+ems([...items, { id: uuidv4(), name: newItem.t
+rim(), category: 'other', checked: false }]); 
+setNewItem(''); }
+src\App.tsx:369:      userId = uuidv4();
+src\App.tsx:373:      id: uuidv4(),
+src\App.tsx:401:      setProperties([...proper
+ties, { id: uuidv4(), name: form.name!, addres
+s: form.address!, type: form.type as Property[
+'type'], area: form.area || 0, rooms: form.roo
+ms || 1, ownerId: form.ownerId!, dealType: 'ma
+naged', notes: '', createdAt: new Date().toISO
+String() }]);
+src\App.tsx:569:      const nt: Tenant = { id:
+ uuidv4(), name: newTenantName, phone: newTena
+ntPhone, email: '' };
+src\App.tsx:572:        userId = uuidv4();
+src\App.tsx:601:          const userId = uuidv
+4();
+src\App.tsx:669:        id: uuidv4(), property
+Id: form.propertyId!, ownerId: form.ownerId!, 
+tenantId,
+src\App.tsx:725:      { id: uuidv4(), type: 's
+ign_contract', propertyId: contract.propertyId
+, contractId: contract.id, title: 'Подпишите д
+оговор', description: `Договор по "${propertie
+s.find(p => p.id === contract.propertyId)?.nam
+e}" ожидает вашей подписи`, dueDate: new Date(
+).toISOString().split('T')[0], isCompleted: fa
+lse, createdAt: new Date().toISOString() },
+src\App.tsx:1009:    setMeterReadings([...mete
+rReadings, { id: uuidv4(), propertyId: form.pr
+opertyId!, type: form.type as MeterReading['ty
+pe'], previousValue: form.previousValue || 0, 
+currentValue: form.currentValue!, date: new Da
+te().toISOString().split('T')[0], tariff: form
+.tariff || 0, totalAmount: consumption * (form
+.tariff || 0) }]);
+src\App.tsx:1079:    setUsers([...users, { id:
+ uuidv4(), login: form.login!, password: form.
+password!, role: form.role as User['role'], na
+me: form.name!, createdAt: new Date().toISOStr
+ing() }]);
+src\App.tsx:1158:        userId = uuidv4();
+src\App.tsx:1166:        userId = uuidv4(); 
+src\App.tsx:1170:        id: uuidv4(), 
+src\App.tsx:1188:          id: uuidv4(),
+src\App.tsx:1364:      setManagementContracts(
+[...managementContracts, { id: uuidv4(), owner
+Id: form.ownerId!, propertyId: form.propertyId
+!, startDate: form.startDate!, endDate: form.e
+ndDate!, commissionPercent: form.commissionPer
+cent || 10, fixedFee: form.fixedFee || 0, resp
+onsibilities: form.responsibilities || [], sta
+tus: 'active', notes: '', createdAt: new Date(
+).toISOString() }]);
+src\App.tsx:1519:    setMeterReadings([...mete
+rReadings, { id: uuidv4(), propertyId: contrac
+t.propertyId, type: form.type as MeterReading[
+'type'], previousValue: form.previousValue || 
+0, currentValue: form.currentValue!, date: new
+ Date().toISOString().split('T')[0], tariff: f
+orm.tariff || 0, totalAmount: consumption * (f
+orm.tariff || 0) }]);
+src\App.tsx:2112:          id: uuidv4(), 
+src\App.tsx:2126:          id: uuidv4(), 
+src\App.tsx:2163:        ...contract, id: uuid
+v4(), startDate: contract.endDate, endDate: ne
+wEnd.toISOString().split('T')[0],
+src\App.tsx:2171:      setReminders([...remind
+ers, { id: uuidv4(), type: 'sign_contract', pr
+opertyId: contract.propertyId, contractId: con
+tract.id, title: `Продление: ${role === 'tenan
+t' ? 'арендатор' : 'собственник'} подтвердил`,
+ description: 'Ожидает подтверждение второй ст
+ороны', dueDate: new Date().toISOString().spli
+t('T')[0], isCompleted: false, createdAt: new 
+Date().toISOString() }]);
+
+

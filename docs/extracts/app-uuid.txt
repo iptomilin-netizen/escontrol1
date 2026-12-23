@@ -1,0 +1,2034 @@
+﻿
+  src\App.tsx:1:import React, { useState, useE
+ffect, useRef } from 'react';
+  src\App.tsx:2:import { Property, Tenant, Con
+tract, MeterReading, Reminder, UtilityRates, U
+ser, Owner, ManagementContract, ContractTempla
+te, HandoverAct, HandoverItem } from './types'
+;
+> src\App.tsx:3:import { v4 as uuidv4 } from '
+uuid';
+  src\App.tsx:4:import * as store from './stor
+e';
+  src\App.tsx:5:import {
+  src\App.tsx:6:  Building2, FileText, Gauge, 
+Bell, Plus, Edit2, Trash2,
+  src\App.tsx:7:  CheckCircle, XCircle, Home, 
+TrendingUp, AlertTriangle,
+  src\App.tsx:8:  Calendar, Phone, ChevronRigh
+t, Save, X, Droplets, Zap, Flame,
+  src\App.tsx:9:  LogOut, User as UserIcon, Us
+ers, Shield, Eye, EyeOff, Lock,
+  src\App.tsx:10:  Camera, Upload, CreditCard,
+ FileCheck, Briefcase, Key, Menu, PenTool, Cli
+pboardList, Group, Printer, Download
+  src\App.tsx:11:} from 'lucide-react';
+  src\App.tsx:12:import { format, differenceIn
+Days, isAfter, addMonths } from 'date-fns';
+  src\App.tsx:13:import { ru } from 'date-fns/
+locale';
+  src\App.tsx:14:import SignaturePad from './S
+ignaturePad';
+  src\App.tsx:15:import PassportOCR from './Pa
+ssportOCR';
+  src\App.tsx:16:import ContractView from './C
+ontractView';
+  src\App.tsx:17:import ContractPrint from './
+ContractPrint';
+  src\App.tsx:18:import ManagementContractPrin
+t from './ManagementContractPrint';
+  src\App.tsx:19:import InputMask from './Inpu
+tMask';
+  src\App.tsx:20:import { useIsMobile } from '
+./hooks';
+  src\App.tsx:21:
+  src\App.tsx:22:// ============ PDN CONSENT M
+ODAL ============
+  src\App.tsx:23:function PdnConsentModal({ on
+Accept, onDecline, partyName }: { onAccept: ()
+ => void; onDecline: () => void; partyName: st
+ring }) {
+  src\App.tsx:24:  return (
+  src\App.tsx:25:    <div className="fixed ins
+et-0 bg-black/60 z-50 flex items-center justif
+y-center p-4">
+  src\App.tsx:26:      <div className="bg-whit
+e rounded-2xl w-full max-w-lg shadow-2xl p-6">
+  src\App.tsx:27:        <h3 className="text-l
+g font-semibold mb-3">Согласие на обработку пе
+рсональных данных</h3>
+  src\App.tsx:28:        <div className="text-
+sm text-slate-600 space-y-2 mb-4 max-h-60 over
+flow-y-auto">
+  src\App.tsx:29:          <p>Я, <strong>{part
+yName}</strong>, в соответствии с требованиями
+ Федерального закона №152-ФЗ «О персональных д
+анных» даю согласие на обработку моих персонал
+ьных данных.</p>
+  src\App.tsx:30:          <p><strong>Цель обр
+аботки:</strong> исполнение договора аренды не
+движимости.</p>
+  src\App.tsx:31:          <p><strong>Перечень
+ данных:</strong> ФИО, паспортные данные, конт
+актная информация.</p>
+  src\App.tsx:32:          <p><strong>Срок дей
+ствия:</strong> до момента отзыва согласия.</p
+>
+  src\App.tsx:33:          <p>Я проинформирова
+н о праве отозвать настоящее согласие путём на
+правления письменного заявления.</p>
+  src\App.tsx:43:
+  src\App.tsx:44:// ============ RENEWAL CONFI
+RM MODAL ============
+  src\App.tsx:45:function RenewalConfirmModal(
+{ contract, property, role, onConfirm, onCance
+l }: {
+  src\App.tsx:46:  contract: Contract; propert
+y: Property | undefined; role: 'tenant' | 'own
+er'; onConfirm: () => void; onCancel: () => vo
+id;
+  src\App.tsx:47:}) {
+  src\App.tsx:48:  return (
+  src\App.tsx:49:    <div className="fixed ins
+et-0 bg-black/60 z-50 flex items-center justif
+y-center p-4">
+  src\App.tsx:50:      <div className="bg-whit
+e rounded-2xl w-full max-w-md shadow-2xl p-6">
+  src\App.tsx:51:        <h3 className="text-l
+g font-semibold mb-3">Подтверждение продления 
+договора</h3>
+  src\App.tsx:52:        <p className="text-sm
+ text-slate-600 mb-4">
+  src\App.tsx:53:          Вы ({role === 'tena
+nt' ? 'арендатор' : 'собственник'}) подтвержда
+ете продление договора аренды объекта «{proper
+ty?.name}» на новый период?
+  src\App.tsx:54:        </p>
+  src\App.tsx:55:        <div className="bg-sl
+ate-50 rounded-lg p-3 text-sm mb-4">
+  src\App.tsx:56:          <p>Арендная плата: 
+<strong>{contract.rentAmount.toLocaleString()}
+ ₽/мес</strong></p>
+  src\App.tsx:57:          <p>Новый период: <s
+trong>{format(new Date(contract.endDate), 'd M
+MM yyyy', { locale: ru })} — {format(addMonths
+(new Date(contract.endDate), 11), 'd MMM yyyy'
+, { locale: ru })}</strong></p>
+  src\App.tsx:58:        </div>
+  src\App.tsx:59:        <div className="flex 
+gap-2">
+  src\App.tsx:60:          <button onClick={on
+Cancel} className="flex-1 bg-slate-200 px-4 py
+-2.5 rounded-lg">Отмена</button>
+  src\App.tsx:61:          <button onClick={on
+Confirm} className="flex-1 bg-green-600 text-w
+hite px-4 py-2.5 rounded-lg hover:bg-green-700
+">Подтверждаю</button>
+  src\App.tsx:62:        </div>
+  src\App.tsx:63:      </div>
+  src\App.tsx:64:    </div>
+  src\App.tsx:65:  );
+  src\App.tsx:66:}
+  src\App.tsx:67:
+  src\App.tsx:68:// ============ HANDOVER ACT 
+MODAL ============
+  src\App.tsx:69:function HandoverActModal({ c
+ontract, property, onSave, onClose }: {
+  src\App.tsx:70:  contract: Contract; propert
+y: Property | undefined; onSave: (act: Handove
+rAct) => void; onClose: () => void;
+  src\App.tsx:71:}) {
+  src\App.tsx:72:  const defaultItems: Handove
+rItem[] = [
+> src\App.tsx:73:    { id: uuidv4(), name: 'Ди
+ван', category: 'furniture', checked: false },
+> src\App.tsx:74:    { id: uuidv4(), name: 'Ст
+ол обеденный', category: 'furniture', checked:
+ false },
+> src\App.tsx:75:    { id: uuidv4(), name: 'Ст
+улья (4 шт)', category: 'furniture', checked: 
+false },
+> src\App.tsx:76:    { id: uuidv4(), name: 'Кр
+овать двуспальная', category: 'furniture', che
+cked: false },
+> src\App.tsx:77:    { id: uuidv4(), name: 'Шк
+аф', category: 'furniture', checked: false },
+> src\App.tsx:78:    { id: uuidv4(), name: 'Те
+левизор', category: 'appliances', checked: fal
+se },
+> src\App.tsx:79:    { id: uuidv4(), name: 'Хо
+лодильник', category: 'appliances', checked: f
+alse },
+> src\App.tsx:80:    { id: uuidv4(), name: 'Ст
+иральная машина', category: 'appliances', chec
+ked: false },
+> src\App.tsx:81:    { id: uuidv4(), name: 'Ми
+кроволновка', category: 'appliances', checked:
+ false },
+> src\App.tsx:82:    { id: uuidv4(), name: 'Ко
+ндиционер', category: 'appliances', checked: f
+alse },
+> src\App.tsx:83:    { id: uuidv4(), name: 'Кл
+ючи от квартиры', category: 'other', checked: 
+false },
+> src\App.tsx:84:    { id: uuidv4(), name: 'Пу
+льт от ТВ', category: 'other', checked: false 
+},
+  src\App.tsx:85:  ];
+  src\App.tsx:86:  const [items, setItems] = u
+seState<HandoverItem[]>(defaultItems);
+  src\App.tsx:87:  const [notes, setNotes] = u
+seState('');
+  src\App.tsx:88:  const [newItem, setNewItem]
+ = useState('');
+  src\App.tsx:89:  const [saving, setSaving] =
+ useState(false);
+  src\App.tsx:90:
+  src\App.tsx:91:  const toggleItem = (id: str
+ing) => setItems(items.map(i => i.id === id ? 
+{ ...i, checked: !i.checked } : i));
+  src\App.tsx:92:  const setCondition = (id: s
+tring, condition: string) => setItems(items.ma
+p(i => i.id === id ? { ...i, condition } : i))
+;
+  src\App.tsx:93:  const addItem = () => {
+> src\App.tsx:94:    if (newItem.trim()) { set
+Items([...items, { id: uuidv4(), name: newItem
+.trim(), category: 'other', checked: false }])
+; setNewItem(''); }
+  src\App.tsx:95:  };
+  src\App.tsx:96:
+  src\App.tsx:97:  const handleSave = async ()
+ => {
+  src\App.tsx:98:    setSaving(true);
+  src\App.tsx:99:    try {
+  src\App.tsx:100:      // Создаём акт в Pocke
+tBase
+  src\App.tsx:101:      const newAct = await s
+tore.createHandoverAct({
+  src\App.tsx:102:        leaseId: contract.id
+,
+  src\App.tsx:103:        ownerId: contract.ow
+nerId,
+  src\App.tsx:104:        date: new Date().toI
+SOString().split('T')[0],
+  src\App.tsx:105:        notes,
+  src\App.tsx:106:      });
+  src\App.tsx:107:
+  src\App.tsx:108:      // Создаём предметы ак
+та
+  src\App.tsx:109:      const checkedItems = i
+tems.filter(i => i.checked);
+  src\App.tsx:110:      for (const item of che
+ckedItems) {
+  src\App.tsx:111:        await store.createHa
+ndoverItem({
+  src\App.tsx:112:          actId: newAct.id,
+  src\App.tsx:113:          ownerId: contract.
+ownerId,
+  src\App.tsx:114:          name: item.name,
+  src\App.tsx:115:          category: item.cat
+egory,
+  src\App.tsx:116:          checked: item.chec
+ked,
+  src\App.tsx:117:          condition: item.co
+ndition,
+  src\App.tsx:118:        });
+  src\App.tsx:119:      }
+  src\App.tsx:120:
+  src\App.tsx:121:      // Обновляем локальное
+ состояние
+  src\App.tsx:122:      const act: HandoverAct
+ = {
+  src\App.tsx:123:        id: newAct.id,
+  src\App.tsx:124:        contractId: contract
+.id,
+  src\App.tsx:339:  const [showCreateOwner, se
+tShowCreateOwner] = useState(false);
+  src\App.tsx:340:  const [newOwnerForm, setNe
+wOwnerForm] = useState<Partial<Owner>>({ fullN
+ame: '', phone: '', email: '', passportSeries:
+ '', passportNumber: '', passportIssuedBy: '',
+ passportDate: '', registrationAddress: '' });
+  src\App.tsx:341:  const [createOwnerLogin, s
+etCreateOwnerLogin] = useState(false);
+  src\App.tsx:342:  const [ownerLogin, setOwne
+rLogin] = useState('');
+  src\App.tsx:343:  const [ownerPassword, setO
+wnerPassword] = useState('');
+  src\App.tsx:344:  const typeLabels: Record<s
+tring, string> = { apartment: 'Квартира', hous
+e: 'Дом', commercial: 'Коммерция', room: 'Комн
+ата' };
+  src\App.tsx:345:
+  src\App.tsx:346:  // Автосохранение черновик
+а
+  src\App.tsx:347:  useEffect(() => {
+  src\App.tsx:348:    if (showForm && !editing
+) {
+  src\App.tsx:349:      const draft = localSto
+rage.getItem('draft_property');
+  src\App.tsx:350:      if (draft) {
+  src\App.tsx:351:        try {
+  src\App.tsx:352:          const parsed = JSO
+N.parse(draft);
+  src\App.tsx:353:          setForm(parsed);
+  src\App.tsx:354:        } catch (e) {}
+  src\App.tsx:355:      }
+  src\App.tsx:356:    }
+  src\App.tsx:357:  }, [showForm, editing]);
+  src\App.tsx:358:
+  src\App.tsx:359:  useEffect(() => {
+  src\App.tsx:360:    if (showForm && !editing
+) {
+  src\App.tsx:361:      localStorage.setItem('
+draft_property', JSON.stringify(form));
+  src\App.tsx:362:    }
+  src\App.tsx:363:  }, [form, showForm, editin
+g]);
+  src\App.tsx:364:
+  src\App.tsx:365:  const handleCreateOwner = 
+() => {
+  src\App.tsx:366:    if (!newOwnerForm.fullNa
+me) return;
+  src\App.tsx:367:    let userId: string | und
+efined;
+  src\App.tsx:368:    if (createOwnerLogin && 
+ownerLogin && ownerPassword) {
+> src\App.tsx:369:      userId = uuidv4();
+  src\App.tsx:370:      setUsers([...users, { 
+id: userId, login: ownerLogin, password: owner
+Password, role: 'owner', name: newOwnerForm.fu
+llName!, createdAt: new Date().toISOString() }
+]);
+  src\App.tsx:371:    }
+  src\App.tsx:372:    const newOwner: Owner = 
+{
+> src\App.tsx:373:      id: uuidv4(),
+  src\App.tsx:374:      fullName: newOwnerForm
+.fullName!,
+  src\App.tsx:375:      phone: newOwnerForm.ph
+one || '',
+  src\App.tsx:376:      email: newOwnerForm.em
+ail || '',
+  src\App.tsx:377:      passportSeries: newOwn
+erForm.passportSeries,
+  src\App.tsx:378:      passportNumber: newOwn
+erForm.passportNumber,
+  src\App.tsx:379:      passportIssuedBy: newO
+wnerForm.passportIssuedBy,
+  src\App.tsx:380:      passportDate: newOwner
+Form.passportDate,
+  src\App.tsx:381:      registrationAddress: n
+ewOwnerForm.registrationAddress,
+  src\App.tsx:382:      userId,
+  src\App.tsx:383:      createdAt: new Date().
+toISOString()
+  src\App.tsx:384:    };
+  src\App.tsx:385:    setOwners([...owners, ne
+wOwner]);
+  src\App.tsx:386:    if (userId) {
+  src\App.tsx:387:      setUsers(users.map(u =
+> u.id === userId ? { ...u, ownerId: newOwner.
+id } : u));
+  src\App.tsx:388:    }
+  src\App.tsx:389:    setForm({ ...form, owner
+Id: newOwner.id });
+  src\App.tsx:390:    setShowCreateOwner(false
+);
+  src\App.tsx:391:    setNewOwnerForm({ fullNa
+me: '', phone: '', email: '', passportSeries: 
+'', passportNumber: '', passportIssuedBy: '', 
+passportDate: '', registrationAddress: '' });
+  src\App.tsx:392:    setCreateOwnerLogin(fals
+e);
+  src\App.tsx:393:    setOwnerLogin('');
+  src\App.tsx:394:    setOwnerPassword('');
+  src\App.tsx:395:  };
+  src\App.tsx:396:
+  src\App.tsx:397:  const handleSubmit = () =>
+ {
+  src\App.tsx:398:    if (!form.name || !form.
+address || !form.ownerId) return;
+  src\App.tsx:399:    if (editing) { setProper
+ties(properties.map(p => p.id === editing.id ?
+ { ...p, ...form } as Property : p)); }
+  src\App.tsx:400:    else { 
+> src\App.tsx:401:      setProperties([...prop
+erties, { id: uuidv4(), name: form.name!, addr
+ess: form.address!, type: form.type as Propert
+y['type'], area: form.area || 0, rooms: form.r
+ooms || 1, ownerId: form.ownerId!, dealType: '
+managed', notes: '', createdAt: new Date().toI
+SOString() }]);
+  src\App.tsx:402:      localStorage.removeIte
+m('draft_property');
+  src\App.tsx:403:    }
+  src\App.tsx:404:    setForm({ name: '', addr
+ess: '', type: 'apartment', area: 0, rooms: 1,
+ ownerId: '', dealType: 'managed' }); setShowF
+orm(false); setEditing(null);
+  src\App.tsx:405:  };
+  src\App.tsx:406:
+  src\App.tsx:407:  return (
+  src\App.tsx:408:    <div>
+  src\App.tsx:409:      <div className="flex f
+lex-col md:flex-row md:items-center justify-be
+tween gap-3 mb-6">
+  src\App.tsx:410:        <h2 className="text-
+xl md:text-2xl font-bold">Объекты недвижимости
+</h2>
+  src\App.tsx:411:        <button onClick={() 
+=> { setForm({ name: '', address: '', type: 'a
+partment', area: 0, rooms: 1, ownerId: '', dea
+lType: 'managed' }); setShowForm(true); }} cla
+ssName="flex items-center justify-center gap-2
+ bg-blue-600 text-white px-4 py-2.5 rounded-lg
+ hover:bg-blue-700"><Plus className="w-4 h-4" 
+/>Добавить</button>
+  src\App.tsx:412:      </div>
+  src\App.tsx:413:      {showForm && (
+  src\App.tsx:414:        <div className="bg-w
+hite rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:415:          <h3 className="tex
+t-lg font-semibold mb-4">{editing ? 'Редактиро
+вать' : 'Новый объект'}</h3>
+  src\App.tsx:416:          <div className="gr
+id grid-cols-1 md:grid-cols-2 gap-3">
+  src\App.tsx:417:            <div className="
+md:col-span-2"><label className="block text-sm
+ font-medium mb-1">Название *</label><input ty
+pe="text" value={form.name || ''} onChange={e 
+=> setForm({ ...form, name: e.target.value })}
+ className="w-full border rounded-lg px-3 py-2
+.5 outline-none" /></div>
+  src\App.tsx:418:            <div className="
+md:col-span-2"><label className="block text-sm
+ font-medium mb-1">Адрес *</label><input type=
+"text" value={form.address || ''} onChange={e 
+=> setForm({ ...form, address: e.target.value 
+})} className="w-full border rounded-lg px-3 p
+y-2.5 outline-none" /></div>
+  src\App.tsx:419:            <div>
+  src\App.tsx:420:              <label classNa
+me="block text-sm font-medium mb-1">Собственни
+к *</label>
+  src\App.tsx:421:              <select value=
+{form.ownerId || ''} onChange={e => setForm({ 
+...form, ownerId: e.target.value })} className
+="w-full border rounded-lg px-3 py-2.5 outline
+-none">
+  src\App.tsx:422:                <option valu
+e="">Выберите</option>
+  src\App.tsx:423:                {owners.map(
+o => <option key={o.id} value={o.id}>{o.fullNa
+me}</option>)}
+  src\App.tsx:424:              </select>
+  src\App.tsx:425:              {owners.length
+ === 0 && (
+  src\App.tsx:426:                <p className
+="text-xs text-orange-600 mt-1">Нет собственни
+ков. Создайте нового.</p>
+  src\App.tsx:427:              )}
+  src\App.tsx:428:              <button onClic
+k={() => setShowCreateOwner(true)} className="
+text-sm text-blue-600 mt-1 hover:underline">+ 
+Создать нового собственника</button>
+  src\App.tsx:429:            </div>
+  src\App.tsx:430:            <div><label clas
+sName="block text-sm font-medium mb-1">Тип</la
+bel><select value={form.type || 'apartment'} o
+nChange={e => setForm({ ...form, type: e.targe
+t.value as Property['type'] })} className="w-f
+ull border rounded-lg px-3 py-2.5 outline-none
+"><option value="apartment">Квартира</option><
+option value="house">Дом</option><option value
+="commercial">Коммерция</option><option value=
+"room">Комната</option></select></div>
+  src\App.tsx:431:            <div><label clas
+sName="block text-sm font-medium mb-1">Тип сде
+лки</label><select value={form.dealType || 'ma
+naged'} onChange={e => setForm({ ...form, deal
+Type: e.target.value as Property['dealType'] }
+)} className="w-full border rounded-lg px-3 py
+-2.5 outline-none"><option value="managed">Упр
+авление (постоянное)</option><option value="on
+e_time">Разовая сделка</option></select></div>
+  src\App.tsx:539:  useEffect(() => {
+  src\App.tsx:540:    if (showForm && !editing
+Contract) {
+  src\App.tsx:541:      localStorage.setItem('
+draft_contract', JSON.stringify(form));
+  src\App.tsx:542:    }
+  src\App.tsx:543:  }, [form, showForm, editin
+gContract]);
+  src\App.tsx:544:
+  src\App.tsx:545:  // При выборе объекта подс
+тавляем собственника
+  src\App.tsx:546:  const handlePropertySelect
+ = (propertyId: string) => {
+  src\App.tsx:547:    const prop = properties.
+find(p => p.id === propertyId);
+  src\App.tsx:548:    if (prop) {
+  src\App.tsx:549:      const owner = owners.f
+ind(o => o.id === prop.ownerId);
+  src\App.tsx:550:      setForm({
+  src\App.tsx:551:        ...form, propertyId,
+  src\App.tsx:552:        ownerId: prop.ownerI
+d,
+  src\App.tsx:553:        ownerPassport: owner
+ ? { series: owner.passportSeries || '', numbe
+r: owner.passportNumber || '', issuedBy: owner
+.passportIssuedBy || '', issueDate: owner.pass
+portDate || '', registrationAddress: owner.reg
+istrationAddress || '' } : form.ownerPassport,
+  src\App.tsx:554:      });
+  src\App.tsx:555:    }
+  src\App.tsx:556:  };
+  src\App.tsx:557:
+  src\App.tsx:558:  const applyTemplate = (tem
+plateId: string) => {
+  src\App.tsx:559:    const t = templates.find
+(t => t.id === templateId);
+  src\App.tsx:560:    if (t) setForm({ ...form
+, contractTerms: [...t.clauses, ...t.specialCo
+nditions] });
+  src\App.tsx:561:  };
+  src\App.tsx:562:
+  src\App.tsx:563:  const handleSubmit = async
+ () => {
+  src\App.tsx:564:    if (!form.propertyId || 
+!form.ownerId || !form.startDate || !form.endD
+ate || !form.rentAmount) return;
+  src\App.tsx:565:    let tenantId = form.tena
+ntId;
+  src\App.tsx:566:    
+  src\App.tsx:567:    if (!tenantId && newTena
+ntName) {
+  src\App.tsx:568:      // Создаём нового арен
+датора
+> src\App.tsx:569:      const nt: Tenant = { i
+d: uuidv4(), name: newTenantName, phone: newTe
+nantPhone, email: '' };
+  src\App.tsx:570:      let userId: string | u
+ndefined;
+  src\App.tsx:571:      if (newTenantLogin && 
+newTenantPassword) {
+> src\App.tsx:572:        userId = uuidv4();
+  src\App.tsx:573:        setUsers([...users, 
+{ id: userId, login: newTenantLogin, password:
+ newTenantPassword, role: 'tenant', tenantId: 
+nt.id, name: newTenantName, createdAt: new Dat
+e().toISOString() }]);
+  src\App.tsx:574:      }
+  src\App.tsx:575:      nt.userId = userId;
+  src\App.tsx:576:      setTenants([...tenants
+, nt]);
+  src\App.tsx:577:      tenantId = nt.id;
+  src\App.tsx:578:    } else if (tenantId && e
+ditingContract) {
+  src\App.tsx:579:      // Редактируем существ
+ующего арендатора
+  src\App.tsx:580:      const existingTenant =
+ tenants.find(t => t.id === tenantId);
+  src\App.tsx:581:      if (existingTenant) {
+  src\App.tsx:582:        const updatedTenant 
+= { ...existingTenant };
+  src\App.tsx:583:        
+  src\App.tsx:584:        // Обновляем пользов
+ателя, если есть
+  src\App.tsx:585:        if (existingTenant.u
+serId) {
+  src\App.tsx:586:          if (newTenantLogin
+) {
+  src\App.tsx:587:            // Обновляем сущ
+ествующего пользователя
+  src\App.tsx:588:            setUsers(users.m
+ap(u => u.id === existingTenant.userId ? { 
+  src\App.tsx:589:              ...u, 
+  src\App.tsx:590:              login: newTena
+ntLogin, 
+  src\App.tsx:591:              password: newT
+enantPassword || u.password, 
+  src\App.tsx:592:              name: newTenan
+tName || u.name 
+  src\App.tsx:593:            } : u));
+  src\App.tsx:594:          } else {
+  src\App.tsx:595:            // Убираем досту
+п к ЛК
+  src\App.tsx:596:            setUsers(users.f
+ilter(u => u.id !== existingTenant.userId));
+  src\App.tsx:597:            updatedTenant.us
+erId = undefined;
+  src\App.tsx:598:          }
+  src\App.tsx:599:        } else if (newTenant
+Login && newTenantPassword) {
+  src\App.tsx:600:          // Создаём нового 
+пользователя для существующего арендатора
+> src\App.tsx:601:          const userId = uui
+dv4();
+  src\App.tsx:602:          setUsers([...users
+, { id: userId, login: newTenantLogin, passwor
+d: newTenantPassword, role: 'tenant', tenantId
+: existingTenant.id, name: existingTenant.name
+, createdAt: new Date().toISOString() }]);
+  src\App.tsx:603:          updatedTenant.user
+Id = userId;
+  src\App.tsx:604:        }
+  src\App.tsx:605:        
+  src\App.tsx:606:        // Обновляем данные 
+арендатора
+  src\App.tsx:607:        if (newTenantName) u
+pdatedTenant.name = newTenantName;
+  src\App.tsx:608:        if (newTenantPhone) 
+updatedTenant.phone = newTenantPhone;
+  src\App.tsx:609:        
+  src\App.tsx:610:        setTenants(tenants.m
+ap(t => t.id === tenantId ? updatedTenant : t)
+);
+  src\App.tsx:611:      }
+  src\App.tsx:612:    }
+  src\App.tsx:613:    
+  src\App.tsx:614:    if (!tenantId) return;
+  src\App.tsx:615:
+  src\App.tsx:616:    if (editingContract) {
+  src\App.tsx:617:      await setContracts(con
+tracts.map(c => c.id === editingContract.id ? 
+{ ...c, ...form, tenantId, status: c.status } 
+as Contract : c));
+  src\App.tsx:618:      
+  src\App.tsx:619:      // Сохраняем паспортны
+е данные в lease_passports
+  src\App.tsx:620:      if (form.tenantPasspor
+t && (form.tenantPassport.series || form.tenan
+tPassport.number)) {
+  src\App.tsx:621:        const existingTenant
+Passport = leasePassports.find(p => p.leaseId 
+=== editingContract.id && p.party === 'tenant'
+);
+  src\App.tsx:622:        if (existingTenantPa
+ssport) {
+  src\App.tsx:623:          await store.update
+LeasePassport(existingTenantPassport.id, {
+  src\App.tsx:624:            series: form.ten
+antPassport.series,
+  src\App.tsx:625:            number: form.ten
+antPassport.number,
+  src\App.tsx:626:            issuedBy: form.t
+enantPassport.issuedBy,
+  src\App.tsx:627:            issueDate: form.
+tenantPassport.issueDate,
+  src\App.tsx:628:            registrationAddr
+ess: form.tenantPassport.registrationAddress,
+  src\App.tsx:629:          });
+  src\App.tsx:630:        } else {
+  src\App.tsx:631:          await store.create
+LeasePassport({
+  src\App.tsx:639:            registrationAddr
+ess: form.tenantPassport.registrationAddress |
+| '',
+  src\App.tsx:640:          });
+  src\App.tsx:641:        }
+  src\App.tsx:642:      }
+  src\App.tsx:643:      
+  src\App.tsx:644:      if (form.ownerPassport
+ && (form.ownerPassport.series || form.ownerPa
+ssport.number)) {
+  src\App.tsx:645:        const existingOwnerP
+assport = leasePassports.find(p => p.leaseId =
+== editingContract.id && p.party === 'owner');
+  src\App.tsx:646:        if (existingOwnerPas
+sport) {
+  src\App.tsx:647:          await store.update
+LeasePassport(existingOwnerPassport.id, {
+  src\App.tsx:648:            series: form.own
+erPassport.series,
+  src\App.tsx:649:            number: form.own
+erPassport.number,
+  src\App.tsx:650:            issuedBy: form.o
+wnerPassport.issuedBy,
+  src\App.tsx:651:            issueDate: form.
+ownerPassport.issueDate,
+  src\App.tsx:652:            registrationAddr
+ess: form.ownerPassport.registrationAddress,
+  src\App.tsx:653:          });
+  src\App.tsx:654:        } else {
+  src\App.tsx:655:          await store.create
+LeasePassport({
+  src\App.tsx:656:            leaseId: editing
+Contract.id,
+  src\App.tsx:657:            ownerId: form.ow
+nerId!,
+  src\App.tsx:658:            party: 'owner',
+  src\App.tsx:659:            series: form.own
+erPassport.series || '',
+  src\App.tsx:660:            number: form.own
+erPassport.number || '',
+  src\App.tsx:661:            issuedBy: form.o
+wnerPassport.issuedBy || '',
+  src\App.tsx:662:            issueDate: form.
+ownerPassport.issueDate || '',
+  src\App.tsx:663:            registrationAddr
+ess: form.ownerPassport.registrationAddress ||
+ '',
+  src\App.tsx:664:          });
+  src\App.tsx:665:        }
+  src\App.tsx:666:      }
+  src\App.tsx:667:    } else {
+  src\App.tsx:668:      const nc: Contract = {
+> src\App.tsx:669:        id: uuidv4(), proper
+tyId: form.propertyId!, ownerId: form.ownerId!
+, tenantId,
+  src\App.tsx:670:        startDate: form.star
+tDate!, endDate: form.endDate!, rentAmount: fo
+rm.rentAmount!,
+  src\App.tsx:671:        deposit: form.deposi
+t || 0, status: 'draft', notes: form.notes || 
+'',
+  src\App.tsx:672:        contractTerms: form.
+contractTerms || [],
+  src\App.tsx:673:        tenantPassport: form
+.tenantPassport, ownerPassport: form.ownerPass
+port,
+  src\App.tsx:674:        tenantPdnConsent: fo
+rm.tenantPdnConsent, ownerPdnConsent: form.own
+erPdnConsent,
+  src\App.tsx:675:        createdAt: new Date(
+).toISOString(),
+  src\App.tsx:676:      };
+  src\App.tsx:677:      await setContracts([..
+.contracts, nc]);
+  src\App.tsx:678:      
+  src\App.tsx:679:      // Сохраняем паспортны
+е данные в lease_passports
+  src\App.tsx:680:      if (form.tenantPasspor
+t && (form.tenantPassport.series || form.tenan
+tPassport.number)) {
+  src\App.tsx:681:        await store.createLe
+asePassport({
+  src\App.tsx:682:          leaseId: nc.id,
+  src\App.tsx:683:          ownerId: form.owne
+rId!,
+  src\App.tsx:684:          party: 'tenant',
+  src\App.tsx:685:          series: form.tenan
+tPassport.series || '',
+  src\App.tsx:686:          number: form.tenan
+tPassport.number || '',
+  src\App.tsx:687:          issuedBy: form.ten
+antPassport.issuedBy || '',
+  src\App.tsx:688:          issueDate: form.te
+nantPassport.issueDate || '',
+  src\App.tsx:689:          registrationAddres
+s: form.tenantPassport.registrationAddress || 
+'',
+  src\App.tsx:690:        });
+  src\App.tsx:691:      }
+  src\App.tsx:692:      
+  src\App.tsx:693:      if (form.ownerPassport
+ && (form.ownerPassport.series || form.ownerPa
+ssport.number)) {
+  src\App.tsx:694:        await store.createLe
+asePassport({
+  src\App.tsx:695:          leaseId: nc.id,
+  src\App.tsx:696:          ownerId: form.owne
+rId!,
+  src\App.tsx:697:          party: 'owner',
+  src\App.tsx:698:          series: form.owner
+Passport.series || '',
+  src\App.tsx:699:          number: form.owner
+Passport.number || '',
+  src\App.tsx:700:          issuedBy: form.own
+erPassport.issuedBy || '',
+  src\App.tsx:701:          issueDate: form.ow
+nerPassport.issueDate || '',
+  src\App.tsx:702:          registrationAddres
+s: form.ownerPassport.registrationAddress || '
+',
+  src\App.tsx:703:        });
+  src\App.tsx:704:      }
+  src\App.tsx:705:      
+  src\App.tsx:706:      localStorage.removeIte
+m('draft_contract');
+  src\App.tsx:707:    }
+  src\App.tsx:708:    resetForm();
+  src\App.tsx:709:  };
+  src\App.tsx:710:
+  src\App.tsx:711:  const resetForm = () => {
+  src\App.tsx:712:    setForm({ propertyId: ''
+, ownerId: '', tenantId: '', startDate: today,
+ endDate: defaultEnd, rentAmount: 0, deposit: 
+0, notes: '', contractTerms: [],
+  src\App.tsx:713:      tenantPassport: { seri
+es: '', number: '', issuedBy: '', issueDate: '
+', registrationAddress: '' },
+  src\App.tsx:714:      ownerPassport: { serie
+s: '', number: '', issuedBy: '', issueDate: ''
+, registrationAddress: '' },
+  src\App.tsx:715:      tenantPdnConsent: fals
+e, ownerPdnConsent: false });
+  src\App.tsx:716:    setShowForm(false); setE
+ditingContract(null); setEditingTerms(false);
+  src\App.tsx:717:    setNewTenantName(''); se
+tNewTenantPhone(''); setNewTenantLogin(''); se
+tNewTenantPassword('');
+  src\App.tsx:718:  };
+  src\App.tsx:719:
+  src\App.tsx:720:  const sendToSign = (contra
+ct: Contract) => {
+  src\App.tsx:721:    const updated = { ...con
+tract, status: 'pending_signatures' as const }
+;
+  src\App.tsx:722:    setContracts(contracts.m
+ap(c => c.id === contract.id ? updated : c));
+  src\App.tsx:723:    // Уведомление собственн
+ику
+  src\App.tsx:724:    setReminders([...reminde
+rs,
+> src\App.tsx:725:      { id: uuidv4(), type: 
+'sign_contract', propertyId: contract.property
+Id, contractId: contract.id, title: 'Подпишите
+ договор', description: `Договор по "${propert
+ies.find(p => p.id === contract.propertyId)?.n
+ame}" ожидает вашей подписи`, dueDate: new Dat
+e().toISOString().split('T')[0], isCompleted: 
+false, createdAt: new Date().toISOString() },
+  src\App.tsx:726:    ]);
+  src\App.tsx:727:  };
+  src\App.tsx:728:
+  src\App.tsx:729:  const statusLabels: Record
+<string, string> = { draft: 'Черновик', pendin
+g_signatures: 'Ожидает подписания', signed: 'П
+одписан', terminated: 'Расторгнут' };
+  src\App.tsx:730:  const statusColors: Record
+<string, string> = { draft: 'bg-slate-100 text
+-slate-700', pending_signatures: 'bg-yellow-10
+0 text-yellow-700', signed: 'bg-green-100 text
+-green-700', terminated: 'bg-red-100 text-red-
+700' };
+  src\App.tsx:731:
+  src\App.tsx:732:  // Группировка
+  src\App.tsx:733:  const renderContracts = ()
+ => {
+  src\App.tsx:734:    const list = contracts;
+  src\App.tsx:735:    if (groupBy === 'none') 
+{
+  src\App.tsx:736:      return list.map(c => r
+enderContractCard(c));
+  src\App.tsx:737:    }
+  src\App.tsx:738:    const groups: Record<str
+ing, Contract[]> = {};
+  src\App.tsx:739:    list.forEach(c => {
+  src\App.tsx:740:      const key = groupBy ==
+= 'owner' ? (owners.find(o => o.id === c.owner
+Id)?.fullName || '—') : (properties.find(p => 
+p.id === c.propertyId)?.name || '—');
+  src\App.tsx:741:      if (!groups[key]) grou
+ps[key] = [];
+  src\App.tsx:742:      groups[key].push(c);
+  src\App.tsx:743:    });
+  src\App.tsx:744:    return Object.entries(gr
+oups).map(([group, items]) => (
+  src\App.tsx:745:      <div key={group} class
+Name="mb-6">
+  src\App.tsx:746:        <h3 className="font-
+semibold text-lg mb-2 flex items-center gap-2"
+><Group className="w-5 h-5 text-slate-400" />{
+group}</h3>
+  src\App.tsx:747:        <div className="spac
+e-y-3">{items.map(c => renderContractCard(c))}
+</div>
+  src\App.tsx:748:      </div>
+  src\App.tsx:749:    ));
+  src\App.tsx:750:  };
+  src\App.tsx:751:
+  src\App.tsx:752:  const renderContractCard =
+ (contract: Contract) => {
+  src\App.tsx:753:    const property = propert
+ies.find(p => p.id === contract.propertyId);
+  src\App.tsx:754:    const tenant = tenants.f
+ind(t => t.id === contract.tenantId);
+  src\App.tsx:755:    const owner = owners.fin
+d(o => o.id === contract.ownerId);
+  src\App.tsx:979:                  {(form.con
+tractTerms || []).length === 0 ? <p className=
+"text-sm text-slate-400">Примените шаблон или 
+добавьте вручную</p> : <ol className="list-dec
+imal list-inside space-y-1 text-sm">{(form.con
+tractTerms || []).map((t, i) => <li key={i}>{t
+}</li>)}</ol>}
+  src\App.tsx:980:                </div>
+  src\App.tsx:981:              )}
+  src\App.tsx:982:            </div>
+  src\App.tsx:983:          </div>
+  src\App.tsx:984:          <div className="fl
+ex flex-col-reverse md:flex-row gap-2 mt-4">
+  src\App.tsx:985:            <button onClick=
+{resetForm} className="bg-slate-200 px-4 py-2.
+5 rounded-lg">Отмена</button>
+  src\App.tsx:986:            <button onClick=
+{handleSubmit} className="bg-blue-600 text-whi
+te px-4 py-2.5 rounded-lg hover:bg-blue-700">{
+editingContract ? 'Сохранить' : 'Создать'}</bu
+tton>
+  src\App.tsx:987:          </div>
+  src\App.tsx:988:        </div>
+  src\App.tsx:989:      )}
+  src\App.tsx:990:
+  src\App.tsx:991:      <div className="space-
+y-3">{renderContracts()}</div>
+  src\App.tsx:992:      {contracts.length === 
+0 && <div className="text-center py-12 text-sl
+ate-500"><FileText className="w-12 h-12 mx-aut
+o mb-3 opacity-30" /><p>Нет договоров</p></div
+>}
+  src\App.tsx:993:    </div>
+  src\App.tsx:994:  );
+  src\App.tsx:995:}
+  src\App.tsx:996:
+  src\App.tsx:997:// ============ METERS =====
+=======
+  src\App.tsx:998:function MetersTab({ propert
+ies, meterReadings, setMeterReadings, utilityR
+ates }: {
+  src\App.tsx:999:  properties: Property[]; me
+terReadings: MeterReading[]; setMeterReadings:
+ (r: MeterReading[]) => void; utilityRates: Ut
+ilityRates;
+  src\App.tsx:1000:}) {
+  src\App.tsx:1001:  const [showForm, setShowF
+orm] = useState(false);
+  src\App.tsx:1002:  const [form, setForm] = u
+seState<Partial<MeterReading>>({ propertyId: '
+', type: 'water_cold', previousValue: 0, curre
+ntValue: 0, tariff: utilityRates.water_cold })
+;
+  src\App.tsx:1003:  const meterTypeLabels: Re
+cord<string, string> = { water_cold: 'Хол. вод
+а', water_hot: 'Гор. вода', electricity: 'Элек
+трич.', gas: 'Газ' };
+  src\App.tsx:1004:  const meterTypeUnits: Rec
+ord<string, string> = { water_cold: 'м³', wate
+r_hot: 'м³', electricity: 'кВт·ч', gas: 'м³' }
+;
+  src\App.tsx:1005:
+  src\App.tsx:1006:  const handleSubmit = () =
+> {
+  src\App.tsx:1007:    if (!form.propertyId ||
+ !form.currentValue) return;
+  src\App.tsx:1008:    const consumption = (fo
+rm.currentValue || 0) - (form.previousValue ||
+ 0);
+> src\App.tsx:1009:    setMeterReadings([...me
+terReadings, { id: uuidv4(), propertyId: form.
+propertyId!, type: form.type as MeterReading['
+type'], previousValue: form.previousValue || 0
+, currentValue: form.currentValue!, date: new 
+Date().toISOString().split('T')[0], tariff: fo
+rm.tariff || 0, totalAmount: consumption * (fo
+rm.tariff || 0) }]);
+  src\App.tsx:1010:    setForm({ propertyId: '
+', type: 'water_cold', previousValue: 0, curre
+ntValue: 0, tariff: utilityRates.water_cold })
+;
+  src\App.tsx:1011:    setShowForm(false);
+  src\App.tsx:1012:  };
+  src\App.tsx:1013:
+  src\App.tsx:1014:  const readingsByProperty:
+ Record<string, MeterReading[]> = {};
+  src\App.tsx:1015:  meterReadings.forEach(r =
+> { if (!readingsByProperty[r.propertyId]) rea
+dingsByProperty[r.propertyId] = []; readingsBy
+Property[r.propertyId].push(r); });
+  src\App.tsx:1016:
+  src\App.tsx:1017:  return (
+  src\App.tsx:1018:    <div>
+  src\App.tsx:1019:      <div className="flex 
+flex-col md:flex-row md:items-center justify-b
+etween gap-3 mb-6">
+  src\App.tsx:1020:        <h2 className="text
+-xl md:text-2xl font-bold">Счётчики</h2>
+  src\App.tsx:1021:        <button onClick={()
+ => setShowForm(true)} className="flex items-c
+enter justify-center gap-2 bg-blue-600 text-wh
+ite px-4 py-2.5 rounded-lg hover:bg-blue-700">
+<Plus className="w-4 h-4" />Показания</button>
+  src\App.tsx:1022:      </div>
+  src\App.tsx:1023:      {showForm && (
+  src\App.tsx:1024:        <div className="bg-
+white rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:1025:          <div className="g
+rid grid-cols-1 md:grid-cols-2 gap-3">
+  src\App.tsx:1026:            <div><label cla
+ssName="block text-sm font-medium mb-1">Объект
+</label><select value={form.propertyId || ''} 
+onChange={e => setForm({ ...form, propertyId: 
+e.target.value })} className="w-full border ro
+unded-lg px-3 py-2.5 outline-none"><option val
+ue="">Выберите</option>{properties.map(p => <o
+ption key={p.id} value={p.id}>{p.name}</option
+>)}</select></div>
+  src\App.tsx:1027:            <div><label cla
+ssName="block text-sm font-medium mb-1">Тип</l
+abel><select value={form.type || 'water_cold'}
+ onChange={e => setForm({ ...form, type: e.tar
+get.value as MeterReading['type'], tariff: uti
+lityRates[e.target.value as keyof UtilityRates
+] })} className="w-full border rounded-lg px-3
+ py-2.5 outline-none"><option value="water_col
+d">Хол. вода</option><option value="water_hot"
+>Гор. вода</option><option value="electricity"
+>Электричество</option><option value="gas">Газ
+</option></select></div>
+  src\App.tsx:1028:            <div><label cla
+ssName="block text-sm font-medium mb-1">Пред.<
+/label><input type="number" value={form.previo
+usValue || ''} onChange={e => setForm({ ...for
+m, previousValue: Number(e.target.value) })} c
+lassName="w-full border rounded-lg px-3 py-2.5
+ outline-none" /></div>
+  src\App.tsx:1029:            <div><label cla
+ssName="block text-sm font-medium mb-1">Текущ.
+</label><input type="number" value={form.curre
+ntValue || ''} onChange={e => setForm({ ...for
+m, currentValue: Number(e.target.value) })} cl
+assName="w-full border rounded-lg px-3 py-2.5 
+outline-none" /></div>
+  src\App.tsx:1030:            <div><label cla
+ssName="block text-sm font-medium mb-1">Тариф 
+₽</label><input type="number" step="0.01" valu
+e={form.tariff || ''} onChange={e => setForm({
+ ...form, tariff: Number(e.target.value) })} c
+lassName="w-full border rounded-lg px-3 py-2.5
+ outline-none" /></div>
+  src\App.tsx:1031:            <div><label cla
+ssName="block text-sm font-medium mb-1">Итого<
+/label><div className="border rounded-lg px-3 
+py-2.5 bg-slate-50 font-semibold text-blue-600
+">{(((form.currentValue || 0) - (form.previous
+Value || 0)) * (form.tariff || 0)).toLocaleStr
+ing()} ₽</div></div>
+  src\App.tsx:1032:          </div>
+  src\App.tsx:1033:          <div className="f
+lex gap-2 mt-4"><button onClick={handleSubmit}
+ className="bg-blue-600 text-white px-4 py-2.5
+ rounded-lg hover:bg-blue-700">Сохранить</butt
+on><button onClick={() => setShowForm(false)} 
+className="bg-slate-200 px-4 py-2.5 rounded-lg
+">Отмена</button></div>
+  src\App.tsx:1034:        </div>
+  src\App.tsx:1035:      )}
+  src\App.tsx:1036:      {Object.entries(readi
+ngsByProperty).map(([pid, readings]) => (
+  src\App.tsx:1037:        <div key={pid} clas
+sName="bg-white rounded-xl shadow p-4 mb-4">
+  src\App.tsx:1038:          <h3 className="fo
+nt-semibold mb-2">{properties.find(p => p.id =
+== pid)?.name}</h3>
+  src\App.tsx:1039:          <div className="o
+verflow-x-auto"><table className="w-full text-
+sm"><thead><tr className="text-left text-slate
+-500 border-b"><th className="pb-2 pr-3">Дата<
+/th><th className="pb-2 pr-3">Тип</th><th clas
+sName="pb-2 pr-3">Расход</th><th className="pb
+-2">Сумма</th></tr></thead><tbody>{readings.so
+rt((a, b) => new Date(b.date).getTime() - new 
+Date(a.date).getTime()).map(r => (<tr key={r.i
+d} className="border-b border-slate-100"><td c
+lassName="py-2 pr-3">{format(new Date(r.date),
+ 'd MMM yyyy', { locale: ru })}</td><td classN
+ame="py-2 pr-3">{meterTypeLabels[r.type]}</td>
+<td className="py-2 pr-3">{(r.currentValue - r
+.previousValue).toFixed(2)} {meterTypeUnits[r.
+type]}</td><td className="py-2 font-semibold">
+{r.totalAmount.toLocaleString()} ₽</td></tr>))
+}</tbody></table></div>
+  src\App.tsx:1049:  const filtered = reminder
+s.filter(r => { if (filter === 'active') retur
+n !r.isCompleted; if (filter === 'completed') 
+return r.isCompleted; return true; }).sort((a,
+ b) => new Date(a.dueDate).getTime() - new Dat
+e(b.dueDate).getTime());
+  src\App.tsx:1050:  const toggle = (id: strin
+g) => setReminders(reminders.map(r => r.id ===
+ id ? { ...r, isCompleted: !r.isCompleted } : 
+r));
+  src\App.tsx:1051:  const typeLabels: Record<
+string, string> = { meter_reading: 'Показания'
+, payment: 'Оплата', contract_expiry: 'Договор
+', sign_contract: 'Подписание', pdn_consent: '
+ПДн' };
+  src\App.tsx:1052:  const typeColors: Record<
+string, string> = { meter_reading: 'bg-blue-10
+0 text-blue-700', payment: 'bg-green-100 text-
+green-700', contract_expiry: 'bg-orange-100 te
+xt-orange-700', sign_contract: 'bg-purple-100 
+text-purple-700', pdn_consent: 'bg-indigo-100 
+text-indigo-700' };
+  src\App.tsx:1053:
+  src\App.tsx:1054:  return (
+  src\App.tsx:1055:    <div>
+  src\App.tsx:1056:      <h2 className="text-x
+l md:text-2xl font-bold mb-4 md:mb-6">Напомина
+ния</h2>
+  src\App.tsx:1057:      <div className="flex 
+gap-2 mb-4">{[{ id: 'active', label: 'Активные
+' }, { id: 'completed', label: 'Выполненные' }
+, { id: 'all', label: 'Все' }].map(f => (<butt
+on key={f.id} onClick={() => setFilter(f.id as
+ any)} className={`px-3 py-2 rounded-lg text-s
+m ${filter === f.id ? 'bg-blue-600 text-white'
+ : 'bg-white text-slate-600 hover:bg-slate-100
+'}`}>{f.label}</button>))}</div>
+  src\App.tsx:1058:      <div className="space
+-y-2">{filtered.map(r => {
+  src\App.tsx:1059:        const daysUntil = d
+ifferenceInDays(new Date(r.dueDate), new Date(
+));
+  src\App.tsx:1060:        return (
+  src\App.tsx:1061:          <div key={r.id} c
+lassName={`bg-white rounded-xl shadow p-3 md:p
+-4 flex items-center gap-3 ${daysUntil < 0 && 
+!r.isCompleted ? 'border-l-4 border-red-500' :
+ r.isCompleted ? 'opacity-60' : ''}`}>
+  src\App.tsx:1062:            <button onClick
+={() => toggle(r.id)} className={`w-6 h-6 roun
+ded-full border-2 flex items-center justify-ce
+nter flex-shrink-0 ${r.isCompleted ? 'bg-green
+-500 border-green-500 text-white' : 'border-sl
+ate-300'}`}>{r.isCompleted && <CheckCircle cla
+ssName="w-4 h-4" />}</button>
+  src\App.tsx:1063:            <div className=
+"flex-1 min-w-0"><p className={`font-medium te
+xt-sm ${r.isCompleted ? 'line-through text-sla
+te-400' : ''}`}>{r.title}</p><div className="f
+lex items-center gap-2 mt-1"><span className={
+`text-xs px-2 py-0.5 rounded-full ${typeColors
+[r.type] || 'bg-slate-100'}`}>{typeLabels[r.ty
+pe] || r.type}</span></div></div>
+  src\App.tsx:1064:            <div className=
+"text-right flex-shrink-0"><p className={`text
+-sm ${daysUntil < 0 ? 'text-red-600' : 'text-s
+late-600'}`}>{format(new Date(r.dueDate), 'd M
+MM', { locale: ru })}</p></div>
+  src\App.tsx:1065:            <button onClick
+={() => setReminders(reminders.filter(x => x.i
+d !== r.id))} className="p-1 text-slate-400 ho
+ver:text-red-600"><Trash2 className="w-4 h-4" 
+/></button>
+  src\App.tsx:1066:          </div>
+  src\App.tsx:1067:        );
+  src\App.tsx:1068:      })}</div>
+  src\App.tsx:1069:    </div>
+  src\App.tsx:1070:  );
+  src\App.tsx:1071:}
+  src\App.tsx:1072:
+  src\App.tsx:1073:// ============ USERS =====
+=======
+  src\App.tsx:1074:function UsersTab({ users, 
+setUsers }: { users: User[]; setUsers: (u: Use
+r[]) => void; }) {
+  src\App.tsx:1075:  const [showForm, setShowF
+orm] = useState(false);
+  src\App.tsx:1076:  const [form, setForm] = u
+seState<Partial<User>>({ login: '', password: 
+'', role: 'tenant', name: '' });
+  src\App.tsx:1077:  const handleSubmit = () =
+> {
+  src\App.tsx:1078:    if (!form.login || !for
+m.password || !form.name) return;
+> src\App.tsx:1079:    setUsers([...users, { i
+d: uuidv4(), login: form.login!, password: for
+m.password!, role: form.role as User['role'], 
+name: form.name!, createdAt: new Date().toISOS
+tring() }]);
+  src\App.tsx:1080:    setForm({ login: '', pa
+ssword: '', role: 'tenant', name: '' }); setSh
+owForm(false);
+  src\App.tsx:1081:  };
+  src\App.tsx:1082:  return (
+  src\App.tsx:1083:    <div>
+  src\App.tsx:1084:      <div className="flex 
+items-center justify-between mb-6"><h2 classNa
+me="text-xl md:text-2xl font-bold">Пользовател
+и</h2><button onClick={() => setShowForm(true)
+} className="flex items-center gap-2 bg-blue-6
+00 text-white px-4 py-2.5 rounded-lg hover:bg-
+blue-700"><Plus className="w-4 h-4" />Добавить
+</button></div>
+  src\App.tsx:1085:      {showForm && (
+  src\App.tsx:1086:        <div className="bg-
+white rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:1087:          <div className="g
+rid grid-cols-1 md:grid-cols-2 gap-3">
+  src\App.tsx:1088:            <div><label cla
+ssName="block text-sm font-medium mb-1">Имя *<
+/label><input type="text" value={form.name || 
+''} onChange={e => setForm({ ...form, name: e.
+target.value })} className="w-full border roun
+ded-lg px-3 py-2.5 outline-none" /></div>
+  src\App.tsx:1089:            <div><label cla
+ssName="block text-sm font-medium mb-1">Роль</
+label><select value={form.role || 'tenant'} on
+Change={e => setForm({ ...form, role: e.target
+.value as User['role'] })} className="w-full b
+order rounded-lg px-3 py-2.5 outline-none"><op
+tion value="tenant">Арендатор</option><option 
+value="owner">Собственник</option><option valu
+e="manager">Администратор</option></select></d
+iv>
+  src\App.tsx:1090:            <div><label cla
+ssName="block text-sm font-medium mb-1">Логин 
+*</label><input type="text" value={form.login 
+|| ''} onChange={e => setForm({ ...form, login
+: e.target.value })} className="w-full border 
+rounded-lg px-3 py-2.5 outline-none" /></div>
+  src\App.tsx:1091:            <div><label cla
+ssName="block text-sm font-medium mb-1">Пароль
+ *</label><input type="text" value={form.passw
+ord || ''} onChange={e => setForm({ ...form, p
+assword: e.target.value })} className="w-full 
+border rounded-lg px-3 py-2.5 outline-none" />
+</div>
+  src\App.tsx:1092:          </div>
+  src\App.tsx:1093:          <div className="f
+lex gap-2 mt-4"><button onClick={handleSubmit}
+ className="bg-blue-600 text-white px-4 py-2.5
+ rounded-lg">Сохранить</button><button onClick
+={() => setShowForm(false)} className="bg-slat
+e-200 px-4 py-2.5 rounded-lg">Отмена</button><
+/div>
+  src\App.tsx:1094:        </div>
+  src\App.tsx:1095:      )}
+  src\App.tsx:1096:      <div className="bg-wh
+ite rounded-xl shadow overflow-x-auto"><table 
+className="w-full"><thead className="bg-slate-
+50"><tr className="text-left text-sm text-slat
+e-500"><th className="px-4 py-3">Имя</th><th c
+lassName="px-4 py-3">Логин</th><th className="
+px-4 py-3">Роль</th><th className="px-4 py-3">
+</th></tr></thead><tbody>{users.map(u => (<tr 
+key={u.id} className="border-t"><td className=
+"px-4 py-3 font-medium">{u.name}</td><td class
+Name="px-4 py-3 text-sm">{u.login}</td><td cla
+ssName="px-4 py-3"><span className={`text-xs p
+x-2 py-1 rounded-full ${u.role === 'manager' ?
+ 'bg-blue-100 text-blue-700' : u.role === 'own
+er' ? 'bg-amber-100 text-amber-700' : 'bg-emer
+ald-100 text-emerald-700'}`}>{u.role === 'mana
+ger' ? 'Админ' : u.role === 'owner' ? 'Собств.
+' : 'Аренд.'}</span></td><td className="px-4 p
+y-3"><button onClick={() => { if (confirm('Уда
+лить пользователя?')) setUsers(users.filter(x 
+=> x.id !== u.id)); }} className="p-2 text-sla
+te-400 hover:text-red-600"><Trash2 className="
+w-4 h-4" /></button></td></tr>))}</tbody></tab
+le></div>
+  src\App.tsx:1097:    </div>
+  src\App.tsx:1098:  );
+  src\App.tsx:1099:}
+  src\App.tsx:1100:
+  src\App.tsx:1101:// ============ OWNERS ====
+========
+  src\App.tsx:1102:function OwnersTab({ owners
+, setOwners, users, setUsers, properties, mana
+gementContracts, setManagementContracts }: { o
+wners: Owner[]; setOwners: (o: Owner[]) => voi
+d; users: User[]; setUsers: (u: User[]) => voi
+d; properties: Property[]; managementContracts
+: ManagementContract[]; setManagementContracts
+: (c: ManagementContract[]) => void; }) {
+  src\App.tsx:1103:  const [showForm, setShowF
+orm] = useState(false);
+  src\App.tsx:1104:  const [editing, setEditin
+g] = useState<Owner | null>(null);
+  src\App.tsx:1105:  const [form, setForm] = u
+seState<Partial<Owner>>({ fullName: '', phone:
+ '', email: '', passportSeries: '', passportNu
+mber: '', passportIssuedBy: '', passportDate: 
+'', registrationAddress: '' });
+  src\App.tsx:1106:  const [createLogin, setCr
+eateLogin] = useState(false);
+  src\App.tsx:1107:  const [login, setLogin] =
+ useState(''); const [password, setPassword] =
+ useState('');
+  src\App.tsx:1108:  const [createManagement, 
+setCreateManagement] = useState(false);
+  src\App.tsx:1109:  const [managementProperty
+Id, setManagementPropertyId] = useState('');
+  src\App.tsx:1128:    }
+  src\App.tsx:1129:  }, [form, showForm, editi
+ng]);
+  src\App.tsx:1130:
+  src\App.tsx:1131:  const handleSubmit = () =
+> {
+  src\App.tsx:1132:    if (!form.fullName) ret
+urn;
+  src\App.tsx:1133:    let userId: string | un
+defined;
+  src\App.tsx:1134:    
+  src\App.tsx:1135:    if (editing) {
+  src\App.tsx:1136:      // При редактировании
+ - обновляем собственника
+  src\App.tsx:1137:      const updatedOwner = 
+{ ...editing, ...form } as Owner;
+  src\App.tsx:1138:      setOwners(owners.map(
+o => o.id === editing.id ? updatedOwner : o));
+  src\App.tsx:1139:      
+  src\App.tsx:1140:      // Обновляем или созд
+аём пользователя
+  src\App.tsx:1141:      if (editing.userId) {
+  src\App.tsx:1142:        // Пользователь уже
+ существует - обновляем его
+  src\App.tsx:1143:        if (createLogin && 
+login) {
+  src\App.tsx:1144:          setUsers(users.ma
+p(u => u.id === editing.userId ? { 
+  src\App.tsx:1145:            ...u, 
+  src\App.tsx:1146:            login, 
+  src\App.tsx:1147:            password: passw
+ord || u.password, 
+  src\App.tsx:1148:            name: form.full
+Name! 
+  src\App.tsx:1149:          } : u));
+  src\App.tsx:1150:        } else if (!createL
+ogin) {
+  src\App.tsx:1151:          // Убираем доступ
+ к ЛК
+  src\App.tsx:1152:          setUsers(users.fi
+lter(u => u.id !== editing.userId));
+  src\App.tsx:1153:          updatedOwner.user
+Id = undefined;
+  src\App.tsx:1154:          setOwners(owners.
+map(o => o.id === editing.id ? updatedOwner : 
+o));
+  src\App.tsx:1155:        }
+  src\App.tsx:1156:      } else if (createLogi
+n && login && password) {
+  src\App.tsx:1157:        // Создаём нового п
+ользователя
+> src\App.tsx:1158:        userId = uuidv4();
+  src\App.tsx:1159:        setUsers([...users,
+ { id: userId, login, password, role: 'owner',
+ name: form.fullName!, ownerId: editing.id, cr
+eatedAt: new Date().toISOString() }]);
+  src\App.tsx:1160:        updatedOwner.userId
+ = userId;
+  src\App.tsx:1161:        setOwners(owners.ma
+p(o => o.id === editing.id ? updatedOwner : o)
+);
+  src\App.tsx:1162:      }
+  src\App.tsx:1163:    } else {
+  src\App.tsx:1164:      // При создании - соз
+даём нового собственника
+  src\App.tsx:1165:      if (createLogin && lo
+gin && password) { 
+> src\App.tsx:1166:        userId = uuidv4(); 
+  src\App.tsx:1167:        setUsers([...users,
+ { id: userId, login, password, role: 'owner',
+ name: form.fullName!, createdAt: new Date().t
+oISOString() }]); 
+  src\App.tsx:1168:      }
+  src\App.tsx:1169:      const newOwner: Owner
+ = { 
+> src\App.tsx:1170:        id: uuidv4(), 
+  src\App.tsx:1171:        fullName: form.full
+Name!, 
+  src\App.tsx:1172:        phone: form.phone |
+| '', 
+  src\App.tsx:1173:        email: form.email |
+| '', 
+  src\App.tsx:1174:        passportSeries: for
+m.passportSeries,
+  src\App.tsx:1175:        passportNumber: for
+m.passportNumber,
+  src\App.tsx:1176:        passportIssuedBy: f
+orm.passportIssuedBy,
+  src\App.tsx:1177:        passportDate: form.
+passportDate,
+  src\App.tsx:1178:        registrationAddress
+: form.registrationAddress,
+  src\App.tsx:1179:        userId, 
+  src\App.tsx:1180:        createdAt: new Date
+().toISOString() 
+  src\App.tsx:1181:      };
+  src\App.tsx:1182:      setOwners([...owners,
+ newOwner]);
+  src\App.tsx:1183:      if (userId) setUsers(
+users.map(u => u.id === userId ? { ...u, owner
+Id: newOwner.id } : u));
+  src\App.tsx:1184:      
+  src\App.tsx:1185:      // Создание договора 
+управления
+  src\App.tsx:1186:      if (createManagement 
+&& managementPropertyId) {
+  src\App.tsx:1187:        const newManagement
+: ManagementContract = {
+> src\App.tsx:1188:          id: uuidv4(),
+  src\App.tsx:1189:          ownerId: newOwner
+.id,
+  src\App.tsx:1190:          propertyId: manag
+ementPropertyId,
+  src\App.tsx:1191:          startDate: new Da
+te().toISOString().split('T')[0],
+  src\App.tsx:1192:          endDate: addMonth
+s(new Date(), 11).toISOString().split('T')[0],
+  src\App.tsx:1193:          commissionPercent
+: managementCommission,
+  src\App.tsx:1194:          responsibilities:
+ [],
+  src\App.tsx:1195:          status: 'active',
+  src\App.tsx:1196:          notes: '',
+  src\App.tsx:1197:          createdAt: new Da
+te().toISOString()
+  src\App.tsx:1198:        };
+  src\App.tsx:1199:        setManagementContra
+cts([...managementContracts, newManagement]);
+  src\App.tsx:1200:      }
+  src\App.tsx:1201:      localStorage.removeIt
+em('draft_owner');
+  src\App.tsx:1202:    }
+  src\App.tsx:1203:    setForm({ fullName: '',
+ phone: '', email: '', passportSeries: '', pas
+sportNumber: '', passportIssuedBy: '', passpor
+tDate: '', registrationAddress: '' }); 
+  src\App.tsx:1204:    setShowForm(false); 
+  src\App.tsx:1205:    setEditing(null);
+  src\App.tsx:1206:    setCreateLogin(false); 
+  src\App.tsx:1207:    setLogin(''); 
+  src\App.tsx:1208:    setPassword('');
+  src\App.tsx:1209:    setCreateManagement(fal
+se);
+  src\App.tsx:1210:    setManagementPropertyId
+('');
+  src\App.tsx:1211:    setManagementCommission
+(10);
+  src\App.tsx:1212:  };
+  src\App.tsx:1213:  return (
+  src\App.tsx:1214:    <div>
+  src\App.tsx:1215:      <div className="flex 
+items-center justify-between mb-6"><h2 classNa
+me="text-xl md:text-2xl font-bold">Собственник
+и</h2><button onClick={() => { setEditing(null
+); setShowForm(true); }} className="flex items
+-center gap-2 bg-blue-600 text-white px-4 py-2
+.5 rounded-lg hover:bg-blue-700"><Plus classNa
+me="w-4 h-4" />Добавить</button></div>
+  src\App.tsx:1216:      {showForm && (
+  src\App.tsx:1217:        <div className="bg-
+white rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:1218:          <h3 className="te
+xt-lg font-semibold mb-4">{editing ? 'Редактир
+овать собственника' : 'Новый собственник'}</h3
+>
+  src\App.tsx:1334:            if (user) {
+  src\App.tsx:1335:              setLogin(user
+.login);
+  src\App.tsx:1336:              setPassword('
+');
+  src\App.tsx:1337:              setCreateLogi
+n(true);
+  src\App.tsx:1338:            }
+  src\App.tsx:1339:          } else {
+  src\App.tsx:1340:            setLogin('');
+  src\App.tsx:1341:            setPassword('')
+;
+  src\App.tsx:1342:            setCreateLogin(
+false);
+  src\App.tsx:1343:          }
+  src\App.tsx:1344:          setShowForm(true)
+; 
+  src\App.tsx:1345:        }} className="p-2 t
+ext-slate-400 hover:text-blue-600"><Edit2 clas
+sName="w-4 h-4" /></button><button onClick={()
+ => { if (confirm('Удалить?')) { if (o.userId)
+ setUsers(users.filter(u => u.id !== o.userId)
+); setOwners(owners.filter(x => x.id !== o.id)
+); } }} className="p-2 text-slate-400 hover:te
+xt-red-600"><Trash2 className="w-4 h-4" /></bu
+tton></div></td></tr>);
+  src\App.tsx:1346:      })}</tbody></table></
+div>
+  src\App.tsx:1347:    </div>
+  src\App.tsx:1348:  );
+  src\App.tsx:1349:}
+  src\App.tsx:1350:
+  src\App.tsx:1351:// ============ MANAGEMENT 
+CONTRACTS (ДУ) ============
+  src\App.tsx:1352:function ManagementContract
+sTab({ owners, properties, managementContracts
+, setManagementContracts, onPrint }: {
+  src\App.tsx:1353:  owners: Owner[]; properti
+es: Property[]; managementContracts: Managemen
+tContract[]; setManagementContracts: (c: Manag
+ementContract[]) => void;
+  src\App.tsx:1354:  onPrint: (c: ManagementCo
+ntract) => void;
+  src\App.tsx:1355:}) {
+  src\App.tsx:1356:  const [showForm, setShowF
+orm] = useState(false);
+  src\App.tsx:1357:  const [editing, setEditin
+g] = useState<ManagementContract | null>(null)
+;
+  src\App.tsx:1358:  const [form, setForm] = u
+seState<Partial<ManagementContract>>({ ownerId
+: '', propertyId: '', startDate: new Date().to
+ISOString().split('T')[0], endDate: addMonths(
+new Date(), 11).toISOString().split('T')[0], c
+ommissionPercent: 10, responsibilities: [] });
+  src\App.tsx:1359:  const handleSubmit = () =
+> {
+  src\App.tsx:1360:    if (!form.ownerId || !f
+orm.propertyId || !form.startDate || !form.end
+Date) return;
+  src\App.tsx:1361:    if (editing) {
+  src\App.tsx:1362:      setManagementContract
+s(managementContracts.map(c => c.id === editin
+g.id ? { ...c, ...form } as ManagementContract
+ : c));
+  src\App.tsx:1363:    } else {
+> src\App.tsx:1364:      setManagementContract
+s([...managementContracts, { id: uuidv4(), own
+erId: form.ownerId!, propertyId: form.property
+Id!, startDate: form.startDate!, endDate: form
+.endDate!, commissionPercent: form.commissionP
+ercent || 10, fixedFee: form.fixedFee || 0, re
+sponsibilities: form.responsibilities || [], s
+tatus: 'active', notes: '', createdAt: new Dat
+e().toISOString() }]);
+  src\App.tsx:1365:    }
+  src\App.tsx:1366:    setForm({ ownerId: '', 
+propertyId: '', startDate: new Date().toISOStr
+ing().split('T')[0], endDate: addMonths(new Da
+te(), 11).toISOString().split('T')[0], commiss
+ionPercent: 10, responsibilities: [] }); 
+  src\App.tsx:1367:    setShowForm(false); 
+  src\App.tsx:1368:    setEditing(null);
+  src\App.tsx:1369:  };
+  src\App.tsx:1370:  return (
+  src\App.tsx:1371:    <div>
+  src\App.tsx:1372:      <div className="flex 
+items-center justify-between mb-6"><h2 classNa
+me="text-xl md:text-2xl font-bold">Договоры уп
+равления (ДУ)</h2><button onClick={() => setSh
+owForm(true)} className="flex items-center gap
+-2 bg-blue-600 text-white px-4 py-2.5 rounded-
+lg hover:bg-blue-700"><Plus className="w-4 h-4
+" />Новый</button></div>
+  src\App.tsx:1373:      {showForm && (
+  src\App.tsx:1374:        <div className="bg-
+white rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:1375:          <h3 className="te
+xt-lg font-semibold mb-4">{editing ? 'Редактир
+овать договор управления' : 'Новый договор упр
+авления'}</h3>
+  src\App.tsx:1376:          <div className="g
+rid grid-cols-1 md:grid-cols-2 gap-3">
+  src\App.tsx:1377:            <div><label cla
+ssName="block text-sm font-medium mb-1">Собств
+енник</label><select value={form.ownerId || ''
+} onChange={e => setForm({ ...form, ownerId: e
+.target.value })} className="w-full border rou
+nded-lg px-3 py-2.5 outline-none"><option valu
+e="">Выберите</option>{owners.map(o => <option
+ key={o.id} value={o.id}>{o.fullName}</option>
+)}</select></div>
+  src\App.tsx:1378:            <div><label cla
+ssName="block text-sm font-medium mb-1">Объект
+</label><select value={form.propertyId || ''} 
+onChange={e => setForm({ ...form, propertyId: 
+e.target.value })} className="w-full border ro
+unded-lg px-3 py-2.5 outline-none"><option val
+ue="">Выберите</option>{properties.map(p => <o
+ption key={p.id} value={p.id}>{p.name}</option
+>)}</select></div>
+  src\App.tsx:1379:            <div><label cla
+ssName="block text-sm font-medium mb-1">Начало
+</label><input type="date" value={form.startDa
+te || ''} onChange={e => setForm({ ...form, st
+artDate: e.target.value })} className="w-full 
+border rounded-lg px-3 py-2.5 outline-none" />
+</div>
+  src\App.tsx:1380:            <div><label cla
+ssName="block text-sm font-medium mb-1">Оконча
+ние</label><input type="date" value={form.endD
+ate || ''} onChange={e => setForm({ ...form, e
+ndDate: e.target.value })} className="w-full b
+order rounded-lg px-3 py-2.5 outline-none" /><
+/div>
+  src\App.tsx:1381:            <div><label cla
+ssName="block text-sm font-medium mb-1">Комисс
+ия % (индивид.)</label><input type="number" va
+lue={form.commissionPercent || ''} onChange={e
+ => setForm({ ...form, commissionPercent: Numb
+er(e.target.value) })} className="w-full borde
+r rounded-lg px-3 py-2.5 outline-none" /></div
+>
+  src\App.tsx:1382:            <div><label cla
+ssName="block text-sm font-medium mb-1">Фикс. 
+плата ₽/мес</label><input type="number" value=
+{form.fixedFee || ''} onChange={e => setForm({
+ ...form, fixedFee: Number(e.target.value) })}
+ className="w-full border rounded-lg px-3 py-2
+.5 outline-none" /></div>
+  src\App.tsx:1383:          </div>
+  src\App.tsx:1384:          <div className="f
+lex gap-2 mt-4"><button onClick={() => { setSh
+owForm(false); setEditing(null); }} className=
+"bg-slate-200 px-4 py-2.5 rounded-lg">Отмена</
+button><button onClick={handleSubmit} classNam
+e="bg-blue-600 text-white px-4 py-2.5 rounded-
+lg">{editing ? 'Сохранить' : 'Создать'}</butto
+n></div>
+  src\App.tsx:1385:        </div>
+  src\App.tsx:1386:      )}
+  src\App.tsx:1387:      <div className="space
+-y-3">{managementContracts.map(c => (
+  src\App.tsx:1388:        <div key={c.id} cla
+ssName="bg-white rounded-xl shadow p-4">
+  src\App.tsx:1389:          <div className="f
+lex items-center gap-3">
+  src\App.tsx:1390:            <Briefcase clas
+sName="w-5 h-5 text-amber-600" />
+  src\App.tsx:1391:            <div className=
+"flex-1">
+  src\App.tsx:1392:              <p className=
+"font-semibold">{properties.find(p => p.id ===
+ c.propertyId)?.name}</p>
+  src\App.tsx:1393:              <p className=
+"text-sm text-slate-500">{owners.find(o => o.i
+d === c.ownerId)?.fullName} • Комиссия <strong
+>{c.commissionPercent}%</strong> {c.fixedFee ?
+ `+ ${c.fixedFee.toLocaleString()} ₽` : ''}</p
+>
+  src\App.tsx:1394:            </div>
+  src\App.tsx:1489:            <div className=
+{`p-3 rounded-lg ${contract.tenantSignature ? 
+'bg-green-50' : 'bg-yellow-50'}`}><p className
+="text-sm">{contract.tenantSignature ? '✅ Вы п
+одписали' : '⏳ Ожидает ваша подпись'}</p></div
+>
+  src\App.tsx:1490:          </div>
+  src\App.tsx:1491:          <div className="f
+lex flex-wrap gap-2 mt-4">
+  src\App.tsx:1492:            <button onClick
+={() => onView(contract)} className="flex item
+s-center gap-2 bg-slate-100 px-4 py-2.5 rounde
+d-lg hover:bg-slate-200 text-sm"><Eye classNam
+e="w-4 h-4" />Просмотр</button>
+  src\App.tsx:1493:            {!contract.tena
+ntSignature && (contract.status === 'pending_s
+ignatures' || contract.status === 'signed') &&
+ <button onClick={() => onSign(contract, 'tena
+nt')} className="flex items-center gap-2 bg-em
+erald-600 text-white px-4 py-2.5 rounded-lg ho
+ver:bg-emerald-700 text-sm"><PenTool className
+="w-4 h-4" />Подписать</button>}
+  src\App.tsx:1494:            {contract.statu
+s === 'signed' && differenceInDays(new Date(co
+ntract.endDate), new Date()) <= 30 && !contrac
+t.renewalTenantConfirmed && (
+  src\App.tsx:1495:              <button onCli
+ck={() => onRenew(contract, 'tenant')} classNa
+me="flex items-center gap-2 bg-blue-600 text-w
+hite px-4 py-2.5 rounded-lg hover:bg-blue-700 
+text-sm"><ChevronRight className="w-4 h-4" />П
+родлить</button>
+  src\App.tsx:1496:            )}
+  src\App.tsx:1497:          </div>
+  src\App.tsx:1498:        </div>
+  src\App.tsx:1499:      </div>
+  src\App.tsx:1500:    </div>
+  src\App.tsx:1501:  );
+  src\App.tsx:1502:}
+  src\App.tsx:1503:
+  src\App.tsx:1504:// ============ TENANT METE
+RS ============
+  src\App.tsx:1505:function TenantMetersTab({ 
+currentUser, contracts, properties, meterReadi
+ngs, setMeterReadings, utilityRates }: {
+  src\App.tsx:1506:  currentUser: User; contra
+cts: Contract[]; properties: Property[]; meter
+Readings: MeterReading[]; setMeterReadings: (r
+: MeterReading[]) => void; utilityRates: Utili
+tyRates;
+  src\App.tsx:1507:}) {
+  src\App.tsx:1508:  const contract = contract
+s.find(c => c.tenantId === currentUser.tenantI
+d && (c.status === 'signed' || c.status === 'p
+ending_signatures'));
+  src\App.tsx:1509:  const [showForm, setShowF
+orm] = useState(false);
+  src\App.tsx:1510:  const [form, setForm] = u
+seState<Partial<MeterReading>>({ type: 'water_
+cold', previousValue: 0, currentValue: 0, tari
+ff: utilityRates.water_cold });
+  src\App.tsx:1511:  const meterTypeLabels: Re
+cord<string, string> = { water_cold: 'Хол. вод
+а', water_hot: 'Гор. вода', electricity: 'Элек
+трич.', gas: 'Газ' };
+  src\App.tsx:1512:  const meterTypeUnits: Rec
+ord<string, string> = { water_cold: 'м³', wate
+r_hot: 'м³', electricity: 'кВт·ч', gas: 'м³' }
+;
+  src\App.tsx:1513:  const myReadings = meterR
+eadings.filter(r => r.propertyId === contract?
+.propertyId);
+  src\App.tsx:1514:
+  src\App.tsx:1515:  const handleSubmit = () =
+> {
+  src\App.tsx:1516:    if (!contract || !form.
+currentValue) return;
+  src\App.tsx:1517:    const consumption = (fo
+rm.currentValue || 0) - (form.previousValue ||
+ 0);
+  src\App.tsx:1518:    if (consumption < 0) { 
+alert('Ошибка'); return; }
+> src\App.tsx:1519:    setMeterReadings([...me
+terReadings, { id: uuidv4(), propertyId: contr
+act.propertyId, type: form.type as MeterReadin
+g['type'], previousValue: form.previousValue |
+| 0, currentValue: form.currentValue!, date: n
+ew Date().toISOString().split('T')[0], tariff:
+ form.tariff || 0, totalAmount: consumption * 
+(form.tariff || 0) }]);
+  src\App.tsx:1520:    setForm({ type: 'water_
+cold', previousValue: 0, currentValue: 0, tari
+ff: utilityRates.water_cold }); setShowForm(fa
+lse);
+  src\App.tsx:1521:  };
+  src\App.tsx:1522:
+  src\App.tsx:1523:  if (!contract) return <di
+v className="text-center py-12 text-slate-500"
+><Gauge className="w-12 h-12 mx-auto mb-3 opac
+ity-30" /><p>Нет договора</p></div>;
+  src\App.tsx:1524:
+  src\App.tsx:1525:  return (
+  src\App.tsx:1526:    <div>
+  src\App.tsx:1527:      <div className="flex 
+items-center justify-between mb-6"><h2 classNa
+me="text-xl md:text-2xl font-bold">Показания</
+h2><button onClick={() => setShowForm(true)} c
+lassName="flex items-center gap-2 bg-emerald-6
+00 text-white px-4 py-2.5 rounded-lg hover:bg-
+emerald-700"><Plus className="w-4 h-4" />Перед
+ать</button></div>
+  src\App.tsx:1528:      {showForm && (
+  src\App.tsx:1529:        <div className="bg-
+white rounded-xl shadow p-4 md:p-6 mb-6">
+  src\App.tsx:1530:          <div className="g
+rid grid-cols-1 md:grid-cols-2 gap-3">
+  src\App.tsx:1531:            <div><label cla
+ssName="block text-sm font-medium mb-1">Тип</l
+abel><select value={form.type || 'water_cold'}
+ onChange={e => setForm({ ...form, type: e.tar
+get.value as MeterReading['type'], tariff: uti
+lityRates[e.target.value as keyof UtilityRates
+] })} className="w-full border rounded-lg px-3
+ py-2.5 outline-none"><option value="water_col
+d">Хол. вода</option><option value="water_hot"
+>Гор. вода</option><option value="electricity"
+>Электричество</option><option value="gas">Газ
+</option></select></div>
+  src\App.tsx:1532:            <div><label cla
+ssName="block text-sm font-medium mb-1">Тариф 
+₽</label><input type="number" step="0.01" valu
+e={form.tariff || ''} onChange={e => setForm({
+ ...form, tariff: Number(e.target.value) })} c
+lassName="w-full border rounded-lg px-3 py-2.5
+ outline-none" /></div>
+  src\App.tsx:1533:            <div><label cla
+ssName="block text-sm font-medium mb-1">Пред.<
+/label><input type="number" value={form.previo
+usValue || ''} onChange={e => setForm({ ...for
+m, previousValue: Number(e.target.value) })} c
+lassName="w-full border rounded-lg px-3 py-2.5
+ outline-none" /></div>
+  src\App.tsx:1534:            <div><label cla
+ssName="block text-sm font-medium mb-1">Текущ.
+</label><input type="number" value={form.curre
+ntValue || ''} onChange={e => setForm({ ...for
+m, currentValue: Number(e.target.value) })} cl
+assName="w-full border rounded-lg px-3 py-2.5 
+outline-none" /></div>
+  src\App.tsx:1535:          </div>
+  src\App.tsx:1536:          <div className="m
+t-3 p-3 bg-blue-50 rounded-lg"><p className="t
+ext-sm">К оплате: <span className="font-bold t
+ext-blue-600">{(((form.currentValue || 0) - (f
+orm.previousValue || 0)) * (form.tariff || 0))
+.toLocaleString()} ₽</span></p></div>
+  src\App.tsx:1537:          <div className="f
+lex gap-2 mt-4"><button onClick={handleSubmit}
+ className="bg-emerald-600 text-white px-4 py-
+2.5 rounded-lg">Отправить</button><button onCl
+ick={() => setShowForm(false)} className="bg-s
+late-200 px-4 py-2.5 rounded-lg">Отмена</butto
+n></div>
+  src\App.tsx:1538:        </div>
+  src\App.tsx:1539:      )}
+  src\App.tsx:1540:      <div className="bg-wh
+ite rounded-xl shadow p-4 md:p-6">
+  src\App.tsx:1541:        <h3 className="font
+-semibold mb-3">История</h3>
+  src\App.tsx:1542:        {myReadings.length 
+=== 0 ? <p className="text-slate-500 text-sm">
+Нет показаний</p> : (
+  src\App.tsx:1543:          <div className="o
+verflow-x-auto"><table className="w-full text-
+sm"><thead><tr className="text-left text-slate
+-500 border-b"><th className="pb-2 pr-3">Дата<
+/th><th className="pb-2 pr-3">Тип</th><th clas
+sName="pb-2 pr-3">Расход</th><th className="pb
+-2">Сумма</th></tr></thead><tbody>{myReadings.
+sort((a, b) => new Date(b.date).getTime() - ne
+w Date(a.date).getTime()).map(r => (<tr key={r
+.id} className="border-b border-slate-100"><td
+ className="py-2 pr-3">{format(new Date(r.date
+), 'd MMM yyyy', { locale: ru })}</td><td clas
+sName="py-2 pr-3">{meterTypeLabels[r.type]}</t
+d><td className="py-2 pr-3">{(r.currentValue -
+ r.previousValue).toFixed(2)} {meterTypeUnits[
+r.type]}</td><td className="py-2 font-semibold
+">{r.totalAmount.toLocaleString()} ₽</td></tr>
+))}</tbody></table></div>
+  src\App.tsx:1544:        )}
+  src\App.tsx:1545:      </div>
+  src\App.tsx:1546:    </div>
+  src\App.tsx:1547:  );
+  src\App.tsx:1548:}
+  src\App.tsx:1549:
+  src\App.tsx:2082:    const docHash = btoa(JS
+ON.stringify({
+  src\App.tsx:2083:      contractId: contract.
+id,
+  src\App.tsx:2084:      rentAmount: contract.
+rentAmount,
+  src\App.tsx:2085:      startDate: contract.s
+tartDate,
+  src\App.tsx:2086:      endDate: contract.end
+Date,
+  src\App.tsx:2087:    }));
+  src\App.tsx:2088:    
+  src\App.tsx:2089:    // Сохраняем подпись в 
+PocketBase
+  src\App.tsx:2090:    try {
+  src\App.tsx:2091:      await store.createLea
+seSignature({
+  src\App.tsx:2092:        leaseId: contract.i
+d,
+  src\App.tsx:2093:        ownerId: contract.o
+wnerId,
+  src\App.tsx:2094:        party: role,
+  src\App.tsx:2095:        signedAt: new Date(
+).toISOString(),
+  src\App.tsx:2096:        docHash: docHash,
+  src\App.tsx:2097:        templateVersion: co
+ntract.templateId || '1.0',
+  src\App.tsx:2098:      }, file);
+  src\App.tsx:2099:      
+  src\App.tsx:2100:      if (role === 'tenant'
+) { 
+  src\App.tsx:2101:        updated.tenantSigna
+ture = signature; 
+  src\App.tsx:2102:        updated.tenantSigne
+dAt = new Date().toISOString(); 
+  src\App.tsx:2103:      } else { 
+  src\App.tsx:2104:        updated.ownerSignat
+ure = signature; 
+  src\App.tsx:2105:        updated.ownerSigned
+At = new Date().toISOString(); 
+  src\App.tsx:2106:      }
+  src\App.tsx:2107:
+  src\App.tsx:2108:      if (updated.tenantSig
+nature && updated.ownerSignature) {
+  src\App.tsx:2109:        updated.status = 's
+igned'; 
+  src\App.tsx:2110:        updated.signedAt = 
+new Date().toISOString();
+  src\App.tsx:2111:        await setReminders(
+[...reminders, { 
+> src\App.tsx:2112:          id: uuidv4(), 
+  src\App.tsx:2113:          type: 'sign_contr
+act', 
+  src\App.tsx:2114:          propertyId: contr
+act.propertyId, 
+  src\App.tsx:2115:          contractId: contr
+act.id, 
+  src\App.tsx:2116:          title: 'Договор п
+одписан!', 
+  src\App.tsx:2117:          description: `Обе
+ стороны подписали договор по "${properties.fi
+nd(p => p.id === contract.propertyId)?.name}"`
+, 
+  src\App.tsx:2118:          dueDate: new Date
+().toISOString().split('T')[0], 
+  src\App.tsx:2119:          isCompleted: fals
+e, 
+  src\App.tsx:2120:          createdAt: new Da
+te().toISOString() 
+  src\App.tsx:2121:        }]);
+  src\App.tsx:2122:      } else {
+  src\App.tsx:2123:        if (updated.status 
+=== 'draft') updated.status = 'pending_signatu
+res';
+  src\App.tsx:2124:        const otherRole = r
+ole === 'tenant' ? 'owner' : 'tenant';
+  src\App.tsx:2125:        await setReminders(
+[...reminders, { 
+> src\App.tsx:2126:          id: uuidv4(), 
+  src\App.tsx:2127:          type: 'sign_contr
+act', 
+  src\App.tsx:2128:          propertyId: contr
+act.propertyId, 
+  src\App.tsx:2129:          contractId: contr
+act.id, 
+  src\App.tsx:2130:          title: `${role ==
+= 'tenant' ? 'Арендатор' : 'Собственник'} подп
+исал`, 
+  src\App.tsx:2131:          description: `Ожи
+дает подпись ${otherRole === 'tenant' ? 'аренд
+атора' : 'собственника'}`, 
+  src\App.tsx:2132:          dueDate: new Date
+().toISOString().split('T')[0], 
+  src\App.tsx:2133:          isCompleted: fals
+e, 
+  src\App.tsx:2134:          createdAt: new Da
+te().toISOString() 
+  src\App.tsx:2135:        }]);
+  src\App.tsx:2136:      }
+  src\App.tsx:2137:      
+  src\App.tsx:2138:      await setContracts(co
+ntracts.map(c => c.id === contract.id ? update
+d : c));
+  src\App.tsx:2139:      
+  src\App.tsx:2140:      // Перезагружаем подп
+иси из PocketBase
+  src\App.tsx:2141:      await store.loadLease
+Signatures();
+  src\App.tsx:2142:      setLeaseSignaturesSta
+te(store.getLeaseSignatures());
+  src\App.tsx:2143:      
+  src\App.tsx:2144:    } catch (error) {
+  src\App.tsx:2145:      console.error('Ошибка
+ сохранения подписи:', error);
+  src\App.tsx:2146:      alert('Ошибка сохране
+ния подписи. Попробуйте еще раз.');
+  src\App.tsx:2147:    }
+  src\App.tsx:2148:    
+  src\App.tsx:2149:    setSigningContract(null
+);
+  src\App.tsx:2150:  };
+  src\App.tsx:2151:
+  src\App.tsx:2152:  const handleRenewalConfir
+m = () => {
+  src\App.tsx:2153:    if (!renewalConfirm) re
+turn;
+  src\App.tsx:2154:    const { contract, role 
+} = renewalConfirm;
+  src\App.tsx:2155:    const updated = { ...co
+ntract };
+  src\App.tsx:2156:    if (role === 'tenant') 
+updated.renewalTenantConfirmed = true;
+  src\App.tsx:2157:    else updated.renewalOwn
+erConfirmed = true;
+  src\App.tsx:2158:    
+  src\App.tsx:2159:    // Если обе стороны под
+твердили — продлеваем
+  src\App.tsx:2160:    if (updated.renewalTena
+ntConfirmed && updated.renewalOwnerConfirmed) 
+{
+  src\App.tsx:2161:      const newEnd = addMon
+ths(new Date(contract.endDate), 11);
+  src\App.tsx:2162:      const renewed: Contra
+ct = {
+> src\App.tsx:2163:        ...contract, id: uu
+idv4(), startDate: contract.endDate, endDate: 
+newEnd.toISOString().split('T')[0],
+  src\App.tsx:2164:        status: 'signed', t
+enantSignature: undefined, ownerSignature: und
+efined,
+  src\App.tsx:2165:        tenantSignedAt: und
+efined, ownerSignedAt: undefined, signedAt: ne
+w Date().toISOString(),
+  src\App.tsx:2166:        renewalTenantConfir
+med: false, renewalOwnerConfirmed: false, crea
+tedAt: new Date().toISOString(),
+  src\App.tsx:2167:      };
+  src\App.tsx:2168:      setContracts([...cont
+racts.map(c => c.id === contract.id ? { ...c, 
+status: 'terminated' as const } : c), renewed]
+);
+  src\App.tsx:2169:    } else {
+  src\App.tsx:2170:      setContracts(contract
+s.map(c => c.id === contract.id ? updated : c)
+);
+> src\App.tsx:2171:      setReminders([...remi
+nders, { id: uuidv4(), type: 'sign_contract', 
+propertyId: contract.propertyId, contractId: c
+ontract.id, title: `Продление: ${role === 'ten
+ant' ? 'арендатор' : 'собственник'} подтвердил
+`, description: 'Ожидает подтверждение второй 
+стороны', dueDate: new Date().toISOString().sp
+lit('T')[0], isCompleted: false, createdAt: ne
+w Date().toISOString() }]);
+  src\App.tsx:2172:    }
+  src\App.tsx:2173:    setRenewalConfirm(null)
+;
+  src\App.tsx:2174:  };
+  src\App.tsx:2175:
+  src\App.tsx:2176:  const handleOCRSave = (da
+ta: any) => {
+  src\App.tsx:2177:    if (!ocrForContract) re
+turn;
+  src\App.tsx:2178:    const contract = contra
+cts.find(c => c.id === ocrForContract.contract
+Id);
+  src\App.tsx:2179:    if (contract) {
+  src\App.tsx:2180:      const updated = { ...
+contract };
+  src\App.tsx:2181:      if (ocrForContract.ro
+le === 'tenant') updated.tenantPassport = data
+;
+  src\App.tsx:2182:      else updated.ownerPas
+sport = data;
+  src\App.tsx:2183:      setContracts(contract
+s.map(c => c.id === ocrForContract.contractId 
+? updated : c));
+  src\App.tsx:2184:    }
+  src\App.tsx:2185:    setOcrForContract(null)
+;
+  src\App.tsx:2186:  };
+  src\App.tsx:2187:
+  src\App.tsx:2188:  const handleHandoverSave 
+= (act: HandoverAct) => {
+  src\App.tsx:2189:    if (!handoverForContrac
+t) return;
+  src\App.tsx:2190:    setContracts(contracts.
+map(c => c.id === handoverForContract.id ? { .
+..c, handoverAct: act } : c));
+  src\App.tsx:2191:    setHandoverForContract(
+null);
+  src\App.tsx:2192:  };
+  src\App.tsx:2193:
+  src\App.tsx:2194:  if (!currentUser) return 
+<LoginPage onLogin={handleLogin} />;
+  src\App.tsx:2195:
+  src\App.tsx:2196:  const sidebarColor = curr
+entUser.role === 'manager' ? 'bg-slate-800' : 
+currentUser.role === 'owner' ? 'bg-amber-800' 
+: 'bg-emerald-800';
+  src\App.tsx:2197:  const activeColor = curre
+ntUser.role === 'manager' ? 'bg-blue-600' : cu
+rrentUser.role === 'owner' ? 'bg-amber-600' : 
+'bg-emerald-600';
+  src\App.tsx:2198:  const headerColor = curre
+ntUser.role === 'manager' ? 'bg-slate-800' : c
+urrentUser.role === 'owner' ? 'bg-amber-800' :
+ 'bg-emerald-800';
+  src\App.tsx:2199:
+  src\App.tsx:2200:  const menu = currentUser.
+role === 'manager' ? adminMenu :
+  src\App.tsx:2201:    currentUser.role === 'o
+wner' ? [
+
+

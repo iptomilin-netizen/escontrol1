@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Contract, Property, Tenant, Owner } from './types';
+import * as store from './store';
 import { X, FileText, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
@@ -13,6 +14,31 @@ interface ContractViewProps {
 }
 
 export default function ContractView({ contract, property, tenant, owner, onClose }: ContractViewProps) {
+  const [signatures, setSignatures] = useState<store.LeaseSignature[]>([]);
+  const [passports, setPassports] = useState<store.LeasePassport[]>([]);
+  const [handoverAct, setHandoverAct] = useState<store.HandoverAct | null>(null);
+  const [handoverItems, setHandoverItems] = useState<store.HandoverItem[]>([]);
+
+  useEffect(() => {
+    // Загружаем подписи для этого договора
+    const allSignatures = store.getLeaseSignatures();
+    setSignatures(allSignatures.filter(s => s.leaseId === contract.id));
+
+    // Загружаем паспорта для этого договора
+    const allPassports = store.getLeasePassports();
+    setPassports(allPassports.filter(p => p.leaseId === contract.id));
+
+    // Загружаем акт приёма-передачи
+    const allActs = store.getHandoverActs();
+    const act = allActs.find(a => a.leaseId === contract.id);
+    setHandoverAct(act || null);
+
+    // Загружаем предметы акта
+    if (act) {
+      const allItems = store.getHandoverItems();
+      setHandoverItems(allItems.filter(i => i.actId === act.id));
+    }
+  }, [contract.id]);
   const statusLabels: Record<string, string> = {
     draft: 'Черновик', pending_signatures: 'Ожидает подписания', signed: 'Подписан', terminated: 'Расторгнут',
   };
@@ -48,13 +74,20 @@ export default function ContractView({ contract, property, tenant, owner, onClos
               <h4 className="font-semibold text-amber-600 mb-2">СОБСТВЕННИК</h4>
               <div className="space-y-1 text-sm">
                 <p><span className="text-slate-500">ФИО:</span> {owner?.fullName || '—'}</p>
-                {contract.ownerPassport && (
-                  <>
-                    <p><span className="text-slate-500">Паспорт:</span> {contract.ownerPassport.series} {contract.ownerPassport.number}</p>
-                    <p><span className="text-slate-500">Выдан:</span> {contract.ownerPassport.issuedBy}</p>
-                    <p><span className="text-slate-500">Адрес:</span> {contract.ownerPassport.registrationAddress}</p>
-                  </>
-                )}
+                {(() => {
+                  const ownerPassport = passports.find(p => p.party === 'owner');
+                  if (ownerPassport) {
+                    return (
+                      <>
+                        <p><span className="text-slate-500">Паспорт:</span> {ownerPassport.series} {ownerPassport.number}</p>
+                        <p><span className="text-slate-500">Выдан:</span> {ownerPassport.issuedBy}</p>
+                        <p><span className="text-slate-500">Дата:</span> {ownerPassport.issueDate ? format(new Date(ownerPassport.issueDate), 'd MMMM yyyy', { locale: ru }) : '—'}</p>
+                        <p><span className="text-slate-500">Адрес:</span> {ownerPassport.registrationAddress}</p>
+                      </>
+                    );
+                  }
+                  return null;
+                })()}
                 <p><span className="text-slate-500">Телефон:</span> {owner?.phone || '—'}</p>
                 {contract.ownerPdnConsent && <p className="text-xs text-green-600">✓ Согласие на ПДн</p>}
               </div>
@@ -63,13 +96,20 @@ export default function ContractView({ contract, property, tenant, owner, onClos
               <h4 className="font-semibold text-emerald-600 mb-2">АРЕНДАТОР</h4>
               <div className="space-y-1 text-sm">
                 <p><span className="text-slate-500">ФИО:</span> {tenant?.name || '—'}</p>
-                {contract.tenantPassport && (
-                  <>
-                    <p><span className="text-slate-500">Паспорт:</span> {contract.tenantPassport.series} {contract.tenantPassport.number}</p>
-                    <p><span className="text-slate-500">Выдан:</span> {contract.tenantPassport.issuedBy}</p>
-                    <p><span className="text-slate-500">Адрес:</span> {contract.tenantPassport.registrationAddress}</p>
-                  </>
-                )}
+                {(() => {
+                  const tenantPassport = passports.find(p => p.party === 'tenant');
+                  if (tenantPassport) {
+                    return (
+                      <>
+                        <p><span className="text-slate-500">Паспорт:</span> {tenantPassport.series} {tenantPassport.number}</p>
+                        <p><span className="text-slate-500">Выдан:</span> {tenantPassport.issuedBy}</p>
+                        <p><span className="text-slate-500">Дата:</span> {tenantPassport.issueDate ? format(new Date(tenantPassport.issueDate), 'd MMMM yyyy', { locale: ru }) : '—'}</p>
+                        <p><span className="text-slate-500">Адрес:</span> {tenantPassport.registrationAddress}</p>
+                      </>
+                    );
+                  }
+                  return null;
+                })()}
                 <p><span className="text-slate-500">Телефон:</span> {tenant?.phone || '—'}</p>
                 {contract.tenantPdnConsent && <p className="text-xs text-green-600">✓ Согласие на ПДн</p>}
               </div>
@@ -110,12 +150,12 @@ export default function ContractView({ contract, property, tenant, owner, onClos
           )}
 
           {/* Акт приема-передачи */}
-          {contract.handoverAct && (
+          {handoverAct && (
             <div className="border rounded-lg p-4 mb-4">
               <h4 className="font-semibold mb-2">АКТ ПРИЕМА-ПЕРЕДАЧИ</h4>
-              <p className="text-sm text-slate-500 mb-2">от {format(new Date(contract.handoverAct.date), 'd MMMM yyyy', { locale: ru })}</p>
+              <p className="text-sm text-slate-500 mb-2">от {format(new Date(handoverAct.date), 'd MMMM yyyy', { locale: ru })}</p>
               <div className="space-y-1 text-sm">
-                {contract.handoverAct.items.filter(i => i.checked).map(item => (
+                {handoverItems.filter(i => i.checked).map(item => (
                   <div key={item.id} className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-green-500" />
                     <span>{item.name}</span>
@@ -123,7 +163,7 @@ export default function ContractView({ contract, property, tenant, owner, onClos
                   </div>
                 ))}
               </div>
-              {contract.handoverAct.notes && <p className="text-sm text-slate-600 mt-2">{contract.handoverAct.notes}</p>}
+              {handoverAct.notes && <p className="text-sm text-slate-600 mt-2">{handoverAct.notes}</p>}
             </div>
           )}
 
@@ -133,21 +173,33 @@ export default function ContractView({ contract, property, tenant, owner, onClos
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-slate-500 mb-1">Собственник:</p>
-                {contract.ownerSignature ? (
-                  <div>
-                    <img src={contract.ownerSignature} alt="Подпись" className="h-16 border rounded" />
-                    {contract.ownerSignedAt && <p className="text-xs text-green-600 mt-1">✓ {format(new Date(contract.ownerSignedAt), 'd MMM yyyy HH:mm', { locale: ru })}</p>}
-                  </div>
-                ) : <p className="text-sm text-slate-400 italic">Ожидается</p>}
+                {(() => {
+                  const ownerSig = signatures.find(s => s.party === 'owner');
+                  if (ownerSig) {
+                    return (
+                      <div>
+                        <img src={ownerSig.image} alt="Подпись" className="h-16 border rounded" />
+                        <p className="text-xs text-green-600 mt-1">✓ {format(new Date(ownerSig.signedAt), 'd MMM yyyy HH:mm', { locale: ru })}</p>
+                      </div>
+                    );
+                  }
+                  return <p className="text-sm text-slate-400 italic">Ожидается</p>;
+                })()}
               </div>
               <div>
                 <p className="text-sm text-slate-500 mb-1">Арендатор:</p>
-                {contract.tenantSignature ? (
-                  <div>
-                    <img src={contract.tenantSignature} alt="Подпись" className="h-16 border rounded" />
-                    {contract.tenantSignedAt && <p className="text-xs text-green-600 mt-1">✓ {format(new Date(contract.tenantSignedAt), 'd MMM yyyy HH:mm', { locale: ru })}</p>}
-                  </div>
-                ) : <p className="text-sm text-slate-400 italic">Ожидается</p>}
+                {(() => {
+                  const tenantSig = signatures.find(s => s.party === 'tenant');
+                  if (tenantSig) {
+                    return (
+                      <div>
+                        <img src={tenantSig.image} alt="Подпись" className="h-16 border rounded" />
+                        <p className="text-xs text-green-600 mt-1">✓ {format(new Date(tenantSig.signedAt), 'd MMM yyyy HH:mm', { locale: ru })}</p>
+                      </div>
+                    );
+                  }
+                  return <p className="text-sm text-slate-400 italic">Ожидается</p>;
+                })()}
               </div>
             </div>
             {contract.signedAt && (
