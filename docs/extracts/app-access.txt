@@ -1,0 +1,229 @@
+﻿
+  src\App.tsx:189:  const handleSubmit = async
+ (e: React.FormEvent) => {
+  src\App.tsx:190:    e.preventDefault();
+  src\App.tsx:191:    try {
+  src\App.tsx:192:      const user = await sto
+re.login(login, password);
+  src\App.tsx:193:      onLogin(user);
+  src\App.tsx:194:    } catch (err) {
+  src\App.tsx:195:      setError('Неверный лог
+ин или пароль');
+  src\App.tsx:196:    }
+  src\App.tsx:197:  };
+  src\App.tsx:198:
+  src\App.tsx:199:  return (
+  src\App.tsx:200:    <div className="min-h-sc
+reen bg-gradient-to-br from-slate-800 via-blue
+-900 to-slate-900 flex items-center justify-ce
+nter p-4">
+  src\App.tsx:201:      <div className="bg-whi
+te rounded-2xl shadow-2xl p-6 md:p-8 w-full ma
+x-w-md">
+  src\App.tsx:202:        <div className="text
+-center mb-6">
+  src\App.tsx:203:          <div className="w-
+16 h-16 bg-blue-100 rounded-2xl flex items-cen
+ter justify-center mx-auto mb-4"><Building2 cl
+assName="w-8 h-8 text-blue-600" /></div>
+  src\App.tsx:204:          <h1 className="tex
+t-2xl font-bold">Управление недвижимостью</h1>
+  src\App.tsx:205:          <p className="text
+-slate-500 mt-1">Войдите в систему</p>
+  src\App.tsx:206:        </div>
+  src\App.tsx:207:        <form onSubmit={hand
+leSubmit} className="space-y-4">
+  src\App.tsx:208:          <div><label classN
+ame="block text-sm font-medium mb-1">Логин</la
+bel><input type="text" value={login} onChange=
+{e => { setLogin(e.target.value); setError('')
+; }} className="w-full border rounded-lg px-3 
+py-3 outline-none focus:ring-2 focus:ring-blue
+-500" placeholder="Логин" autoFocus /></div>
+  src\App.tsx:209:          <div>
+  src\App.tsx:210:            <label className
+="block text-sm font-medium mb-1">Пароль</labe
+l>
+  src\App.tsx:211:            <div className="
+relative">
+  src\App.tsx:212:              <input type={s
+howPassword ? 'text' : 'password'} value={pass
+word} onChange={e => { setPassword(e.target.va
+lue); setError(''); }} className="w-full borde
+r rounded-lg px-3 py-3 outline-none focus:ring
+-2 focus:ring-blue-500" placeholder="Пароль" /
+>
+  src\App.tsx:213:              <button type="
+button" onClick={() => setShowPassword(!showPa
+ssword)} className="absolute right-3 top-1/2 -
+translate-y-1/2 text-slate-400">{showPassword 
+? <EyeOff className="w-5 h-5" /> : <Eye classN
+ame="w-5 h-5" />}</button>
+  src\App.tsx:214:            </div>
+  src\App.tsx:215:          </div>
+  src\App.tsx:216:          {error && <div cla
+ssName="bg-red-50 text-red-600 text-sm px-3 py
+-2 rounded-lg">{error}</div>}
+  src\App.tsx:217:          <button type="subm
+it" className="w-full bg-blue-600 text-white p
+y-3 rounded-lg font-medium hover:bg-blue-700">
+Войти</button>
+  src\App.tsx:218:        </form>
+> src\App.tsx:219:        <div className="mt-4
+ p-3 bg-slate-50 rounded-lg text-xs text-slate
+-600"><p className="font-medium mb-1">Демо: ad
+min / admin</p></div>
+  src\App.tsx:220:      </div>
+  src\App.tsx:221:    </div>
+  src\App.tsx:222:  );
+  src\App.tsx:223:}
+  src\App.tsx:224:
+  src\App.tsx:225:// ============ SIDEBARS ===
+=========
+  src\App.tsx:226:function Sidebar({ activeTab
+, setActiveTab, currentUser, onLogout, isMobil
+e, isOpen, onClose, menuItems, color, activeCo
+lor }: {
+  src\App.tsx:227:  activeTab: string; setActi
+veTab: (tab: string) => void; currentUser: Use
+r; onLogout: () => void;
+  src\App.tsx:228:  isMobile: boolean; isOpen:
+ boolean; onClose: () => void;
+  src\App.tsx:229:  menuItems: { id: string; l
+abel: string; icon: any }[]; color: string; ac
+tiveColor: string;
+  src\App.tsx:230:}) {
+  src\App.tsx:231:  const handleClick = (tab: 
+string) => { setActiveTab(tab); if (isMobile) 
+onClose(); };
+  src\App.tsx:232:  const roleLabel = currentU
+ser.role === 'manager' ? 'Администратор' : cur
+rentUser.role === 'owner' ? 'Собственник' : 'А
+рендатор';
+  src\App.tsx:233:  const content = (
+  src\App.tsx:234:    <>
+  src\App.tsx:235:      <div className="flex i
+tems-center gap-2 mb-6 px-2">
+  src\App.tsx:236:        <Building2 className
+="w-7 h-7 text-white/80" />
+  src\App.tsx:237:        <div className="flex
+-1"><h1 className="text-base font-bold text-wh
+ite">Недвижимость</h1><p className="text-xs te
+xt-white/60">{roleLabel}</p></div>
+  src\App.tsx:238:        {isMobile && <button
+ onClick={onClose} className="p-2 text-white/6
+0 hover:text-white"><X className="w-5 h-5" /><
+/button>}
+  src\App.tsx:239:      </div>
+  src\App.tsx:240:      <nav className="flex-1
+ overflow-y-auto">
+  src\App.tsx:241:        {menuItems.map(item 
+=> (
+  src\App.tsx:242:          <button key={item.
+id} onClick={() => handleClick(item.id)}
+  src\App.tsx:243:            className={`w-fu
+ll flex items-center gap-3 px-3 py-2.5 rounded
+-lg mb-1 text-sm transition ${activeTab === it
+em.id ? `${activeColor} text-white` : 'text-wh
+ite/70 hover:bg-white/10'}`}>
+  src\App.tsx:244:            <item.icon class
+Name="w-5 h-5" /><span>{item.label}</span>
+  src\App.tsx:245:          </button>
+  src\App.tsx:246:        ))}
+  src\App.tsx:247:      </nav>
+  src\App.tsx:248:      <div className="border
+-t border-white/20 pt-3 mt-3">
+  src\App.tsx:249:        <div className="flex
+ items-center gap-2 px-2 mb-2">
+  src\App.tsx:1887:    for (const reminder of 
+r) {
+  src\App.tsx:1888:      if (currentIds.has(re
+minder.id)) {
+  src\App.tsx:1889:        await store.updateR
+eminder(reminder.id, reminder);
+  src\App.tsx:1890:      } else {
+  src\App.tsx:1891:        await store.createR
+eminder(reminder);
+  src\App.tsx:1892:      }
+  src\App.tsx:1893:    }
+  src\App.tsx:1894:    
+  src\App.tsx:1895:    setRemindersState(r);
+  src\App.tsx:1896:  };
+  src\App.tsx:1897:
+  src\App.tsx:1898:  const setUtilityRates = a
+sync (r: UtilityRates) => {
+  src\App.tsx:1899:    setUtilityRatesState(r)
+;
+  src\App.tsx:1900:    await store.saveUtility
+Rates(r);
+  src\App.tsx:1901:  };
+  src\App.tsx:1902:
+  src\App.tsx:1903:  const setUsers = async (u
+: User[]) => {
+  src\App.tsx:1904:    const currentIds = new 
+Set(users.map(x => x.id));
+  src\App.tsx:1905:    const newIds = new Set(
+u.map(x => x.id));
+  src\App.tsx:1906:    
+  src\App.tsx:1907:    for (const id of curren
+tIds) {
+  src\App.tsx:1908:      if (!newIds.has(id)) 
+{
+  src\App.tsx:1909:        await store.deleteU
+ser(id);
+  src\App.tsx:1910:      }
+  src\App.tsx:1911:    }
+  src\App.tsx:1912:    
+  src\App.tsx:1913:    for (const user of u) {
+  src\App.tsx:1914:      if (currentIds.has(us
+er.id)) {
+  src\App.tsx:1915:        await store.updateU
+ser(user.id, user);
+  src\App.tsx:1916:      } else {
+> src\App.tsx:1917:        await store.createU
+ser(user);
+  src\App.tsx:1918:      }
+  src\App.tsx:1919:    }
+  src\App.tsx:1920:    
+  src\App.tsx:1921:    setUsersState(u);
+  src\App.tsx:1922:  };
+  src\App.tsx:1923:
+  src\App.tsx:1924:  const setOwners = async (
+o: Owner[]) => {
+  src\App.tsx:1925:    const currentIds = new 
+Set(owners.map(x => x.id));
+  src\App.tsx:1926:    const newIds = new Set(
+o.map(x => x.id));
+  src\App.tsx:1927:    
+  src\App.tsx:1928:    for (const id of curren
+tIds) {
+  src\App.tsx:1929:      if (!newIds.has(id)) 
+{
+  src\App.tsx:1930:        await store.deleteO
+wner(id);
+  src\App.tsx:1931:      }
+  src\App.tsx:1932:    }
+  src\App.tsx:1933:    
+  src\App.tsx:1934:    for (const owner of o) 
+{
+  src\App.tsx:1935:      if (currentIds.has(ow
+ner.id)) {
+  src\App.tsx:1936:        await store.updateO
+wner(owner.id, owner);
+  src\App.tsx:1937:      } else {
+  src\App.tsx:1938:        await store.createO
+wner(owner);
+  src\App.tsx:1939:      }
+  src\App.tsx:1940:    }
+  src\App.tsx:1941:    
+  src\App.tsx:1942:    setOwnersState(o);
+  src\App.tsx:1943:  };
+  src\App.tsx:1944:
+  src\App.tsx:1945:  const setManagementContra
+cts = async (c: ManagementContract[]) => {
+  src\App.tsx:1946:    const currentIds = new 
+Set(managementContracts.map(x => x.id));
+  src\App.tsx:1947:    const newIds = new Set(
+c.map(x => x.id));
+
+

@@ -1,0 +1,56 @@
+﻿
+src\App.tsx:97:  const handleSave = async () =
+> {
+src\App.tsx:189:  const handleSubmit = async (
+e: React.FormEvent) => {
+src\App.tsx:231:  const handleClick = (tab: st
+ring) => { setActiveTab(tab); if (isMobile) on
+Close(); };
+src\App.tsx:365:  const handleCreateOwner = ()
+ => {
+src\App.tsx:397:  const handleSubmit = () => {
+src\App.tsx:546:  const handlePropertySelect =
+ (propertyId: string) => {
+src\App.tsx:563:  const handleSubmit = async (
+) => {
+src\App.tsx:1006:  const handleSubmit = () => 
+{
+src\App.tsx:1077:  const handleSubmit = () => 
+{
+src\App.tsx:1131:  const handleSubmit = () => 
+{
+src\App.tsx:1359:  const handleSubmit = () => 
+{
+src\App.tsx:1515:  const handleSubmit = () => 
+{
+src\App.tsx:1688:  const handlePhoto = (e: Rea
+ct.ChangeEvent<HTMLInputElement>) => { const f
+ = e.target.files?.[0]; if (f) { const r = new
+ FileReader(); r.onloadend = () => setForm({ .
+..form, passportPhoto: r.result as string }); 
+r.readAsDataURL(f); } };
+src\App.tsx:1689:  const handleSave = () => { 
+if (!owner) return; setOwners(owners.map(o => 
+o.id === owner.id ? { ...o, ...form } : o)); s
+etEditing(false); };
+src\App.tsx:2054:  const handleLogin = (user: 
+User) => {
+src\App.tsx:2060:  const handleLogout = async 
+() => { await store.logout(); setCurrentUserSt
+ate(null); };
+src\App.tsx:2062:  const handleSign = (contrac
+t: Contract, role: 'tenant' | 'owner') => setS
+igningContract({ contract, role });
+src\App.tsx:2063:  const handleRenew = (contra
+ct: Contract, role: 'tenant' | 'owner') => set
+RenewalConfirm({ contract, role });
+src\App.tsx:2065:  const handleSignatureSave =
+ async (signature: string) => {
+src\App.tsx:2152:  const handleRenewalConfirm 
+= () => {
+src\App.tsx:2176:  const handleOCRSave = (data
+: any) => {
+src\App.tsx:2188:  const handleHandoverSave = 
+(act: HandoverAct) => {
+
+
